@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-04
+
 ### Added
 
 - `composer phpunit` and `composer coverage`, from a Composer plugin, replacing the commands of `bluenostrum/plugin-captainhook`: they write the repository's `var/phpunit.xml`, and a `var/phpunit-<name>.xml` per named configuration, from the shared settings (strict about output and global state, failing on every deprecation, notice, warning and risky test, random order, coverage metadata required, 512M of memory, the cache under `var/phpunit/`, `src/` as the coverage source) and the settings under `extra.bluenostrum.phpunit` in `composer.json`, then run PHPUnit on them with `XDEBUG_MODE=off`, or for coverage with Xdebug in coverage mode and an HTML report under `var/coverage/`. Every project path is written one level up, since PHPUnit resolves a configuration's paths against its own directory. The root holds no tool file, and `.gitignore` needs no entry, since `var/` is ignored already. A repository deletes its `phpunit.xml.dist` and allows the plugin in `config.allow-plugins`.
@@ -14,3 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The settings: `testsuite`, `testsuites` (directories, a suffix, exclusions), `bootstrap`, `ini`, `const`, `env`, `source`, and `configurations`, named configurations for suites outside the verify pipeline, which alone may keep the declared order, skip coverage metadata or exclude groups, each with a reason. The commands refuse, with every problem at once, settings that would weaken the shared configuration, and write nothing.
 - The package owns PHPUnit: it requires `phpunit/phpunit` at `^13.4.6`, so a repository drops its own requirement.
 - `extra.bluenostrum.plugin` declares the `phpunit` command and the settings key to `bluenostrum/plugin-captainhook`, whose `verify` runs `composer phpunit`.
+
+[Unreleased]: https://github.com/bluenostrum/plugin-phpunit/compare/1.0.0...HEAD
+[1.0.0]: https://github.com/bluenostrum/plugin-phpunit/releases/tag/1.0.0
