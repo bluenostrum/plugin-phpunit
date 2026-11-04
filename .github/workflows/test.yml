@@ -97,7 +97,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          coverage: none
+          coverage: xdebug
           tools: composer:v2
           extensions: fileinfo, intl, mbstring, xml, openssl
           ini-values: memory_limit=2G, zend.assertions=0
