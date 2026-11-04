@@ -20,7 +20,7 @@ nothing that weakens it.
 composer require --dev bluenostrum/plugin-phpunit
 ```
 
-The package is a Composer plugin; allow it in `config.allow-plugins`, and delete the repository's
+The package is a Composer plugin; allow it in `config.allow-plugins`, through the `bluenostrum/plugin-*` pattern that covers every bluenostrum plugin, and delete the repository's
 `phpunit.xml.dist` and its `phpunit` and `coverage` scripts, which the commands replace. Nothing
 else changes: the commands write their files under `var/`, which every bluenostrum repository
 ignores already.
@@ -31,7 +31,7 @@ own requirement.
 ```json
 "config": {
     "allow-plugins": {
-        "bluenostrum/plugin-phpunit": true
+        "bluenostrum/plugin-*": true
     }
 }
 ```
