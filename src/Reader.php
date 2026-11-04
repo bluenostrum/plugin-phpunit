@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Bluenostrum\PhpUnit;
 
+use function addcslashes;
 use function array_is_list;
 use function array_keys;
 use function array_pop;
 use function file_exists;
+use function glob;
 use function implode;
 use function in_array;
 use function is_array;
@@ -17,6 +19,9 @@ use function is_int;
 use function is_string;
 use function preg_match;
 use function sprintf;
+use function str_contains;
+use function strlen;
+use function substr;
 use function trim;
 
 /**
@@ -30,6 +35,9 @@ final class Reader
 {
     /** A PHP constant or environment variable name. */
     private const string NAME = '/^[A-Za-z_][A-Za-z0-9_]*$/D';
+
+    /** The layout directories no path the tools leave out may cover whole. */
+    private const array LAYOUT = ['bin', 'public', 'src', 'tests'];
 
     /** @var list<string> */
     public array $problems = [];
@@ -73,6 +81,62 @@ final class Reader
         }
 
         return $object;
+    }
+
+    /**
+     * The existing paths, relative to the root, a path or a pattern names, where "*" matches any
+     * characters within one path segment; none, with a problem, when it is outside the project,
+     * the root itself or matches nothing, and with a problem for each match that is a whole
+     * layout directory.
+     *
+     * @return list<string>
+     */
+    public function matches(string $at, string $path): array
+    {
+        $relative = Project::relative($path);
+
+        if ($relative === null || $relative === '') {
+            $this->problems[] = $relative === null
+                ? $this->outside($at, $path)
+                : sprintf('%s holds "%s", which is the project root: name a path inside it.', $at, $path);
+
+            return [];
+        }
+
+        // Only "*" is a wildcard: the root and the path's other glob characters are taken literally.
+        $found = glob(addcslashes($this->root, '\\*?[') . '/' . addcslashes($relative, '?['));
+
+        $found = $found === false ? [] : $found;
+
+        if ($found === []) {
+            $this->problems[] = sprintf(
+                '%s holds "%s", which %s.',
+                $at,
+                $path,
+                str_contains($relative, '*') ? 'matches nothing' : 'does not exist',
+            );
+        }
+
+        $matches = [];
+
+        foreach ($found as $match) {
+            $match = substr($match, strlen($this->root) + 1);
+
+            if (in_array($match, self::LAYOUT, true)) {
+                $this->problems[] = sprintf(
+                    '%s holds "%s", which covers the whole %s directory: name a path inside it.',
+                    $at,
+                    $path,
+                    $match,
+                );
+
+                continue;
+            }
+
+            $matches[] = $match;
+        }
+
+        return $matches;
     }
 
     /** @param list<string> $fields */

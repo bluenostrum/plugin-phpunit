@@ -111,6 +111,27 @@ What a project adds goes under `extra.bluenostrum.phpunit` in `composer.json`:
 | `source` | Paths measured for coverage besides `src` |
 | `configurations` | Named configurations, each written to `var/phpunit-<name>.xml`, for suites outside the verify pipeline: its own `bootstrap`, `testsuites`, `ini`, `const` and `env`, and, each with a reason, `ordered` (the declared order instead of random), `coverageMetadata` (`required: false`) and `excludeGroups` |
 
+### Paths no tool checks
+
+A path that is no code to check, such as fixtures, generated files or a test project, is listed
+once under `extra.bluenostrum.exclude`, which every bluenostrum tool plugin reads, each entry its
+`paths` and the `reason`:
+
+```json
+"extra": {
+    "bluenostrum": {
+        "exclude": [
+            {"paths": ["tests/*/Fixture", "tests/Generated.php"], "reason": "Fixtures the tests load, not tests."}
+        ]
+    }
+}
+```
+
+A path is relative to the root; `*` matches any characters within one path segment. Each path a
+suite's directories hold joins that suite's `exclude`, in the main configuration and every named
+one, and once only when the suite excludes it already; a path no suite's directories hold is left
+to the other tools. The coverage source does not change.
+
 The commands refuse, with every problem at once, settings that would weaken the shared
 configuration, and write nothing:
 
@@ -124,6 +145,9 @@ configuration, and write nothing:
 - A named configuration whose name is no lower-case name, without suites, or with a relaxation
   that gives no reason; `ordered`, `coverageMetadata` or `excludeGroups` in the main
   configuration, which accepts none of them.
+- Exclusions that are no list; an entry that is no object of `paths` and `reason`, lists no path or
+  gives no reason; a path that is absolute, climbs out with `..`, is the root, matches nothing, or
+  covers the whole of `bin`, `public`, `src` or `tests`.
 - A field or setting it does not know, so nothing switches a shared strictness setting off.
 
 `extra.bluenostrum.plugin` in this package's `composer.json` declares the `phpunit` command and

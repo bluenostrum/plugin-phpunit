@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
 
 use function implode;
+use function json_encode;
 
 #[CoversClass(Settings::class)]
 #[CoversClass(Reader::class)]
@@ -37,13 +38,16 @@ final class SettingsTest extends TestCase
 
     private const string HIDE = 'it would hide the notices and warnings the shared configuration fails on.';
 
+    private const string EXCLUDE = 'extra.bluenostrum.exclude';
+
     /**
-     * A project with src/, unit, integration and end-to-end tests with their bootstraps, a fixture
-     * directory, bin/console and a resources/ directory, whose composer.json holds the settings.
+     * A project with src/, unit, integration and end-to-end tests with their bootstraps, fixture
+     * directories, bin/console, public/index.php and a resources/ directory, whose composer.json
+     * holds the settings and the paths every tool leaves out.
      */
-    private function project(TemporaryProject $directory, mixed $settings): Project
+    private function project(TemporaryProject $directory, mixed $settings, mixed $exclude = null): Project
     {
-        $directory->settings($settings);
+        $directory->settings($settings, $exclude);
 
         $files = [
             'src/A.php',
@@ -57,6 +61,7 @@ final class SettingsTest extends TestCase
             'bin/console',
             'resources/E.php',
             'testsx/F.php',
+            'public/index.php',
         ];
 
         foreach ($files as $file) {
@@ -66,7 +71,7 @@ final class SettingsTest extends TestCase
         return Project::at($directory->root);
     }
 
-    /** @return iterable<string, array{mixed, string}> */
+    /** @return iterable<string, array{0: mixed, 1: string, 2?: mixed}> */
     public static function provideRefusals(): iterable
     {
         yield 'settings that are no object' => [
@@ -319,9 +324,83 @@ final class SettingsTest extends TestCase
             self::AT . '.ordered is no setting: the settings are ' . self::KEYS . ".\n- "
             . self::AT . '.coverageMetadata is no setting: the settings are ' . self::KEYS . '.',
         ];
+
+        yield 'shared exclusions that are an object' => [
+            null,
+            self::EXCLUDE . ' must be a list of exclusions, each an object of paths and reason.',
+            ['fixtures' => ['paths' => ['tests/Unit/Fixture'], 'reason' => 'R.']],
+        ];
+
+        yield 'shared exclusions that are a string' => [
+            null,
+            self::EXCLUDE . ' must be a list of exclusions, each an object of paths and reason.',
+            'tests/Unit/Fixture',
+        ];
+
+        yield 'shared exclusions that are no object, without paths or a reason, or with unknown fields' => [
+            null,
+            self::EXCLUDE . "[0] must be an object of paths and reason.\n- "
+            . self::EXCLUDE . "[1] must be an object of paths and reason.\n- "
+            . self::EXCLUDE . "[2].paths must list at least one path.\n- "
+            . self::EXCLUDE . "[3].paths must list at least one path.\n- "
+            . self::EXCLUDE . "[4].paths must list at least one path.\n- "
+            . self::EXCLUDE . "[5].paths must hold paths only.\n- "
+            . self::EXCLUDE . '[6].reason must say why no tool checks the paths: no exclusion goes without one.'
+            . "\n- " . self::EXCLUDE . '[7].reason must say why no tool checks the paths: no exclusion goes without'
+            . " one.\n- " . self::EXCLUDE . '[8].tools is no setting: the settings are paths and reason.',
+            [
+                'tests/Unit/Fixture',
+                ['tests/Unit/Fixture'],
+                ['reason' => 'R.'],
+                ['paths' => [], 'reason' => 'R.'],
+                ['paths' => 'tests/Unit/Fixture', 'reason' => 'R.'],
+                ['paths' => ['tests/Unit/Fixture', ' '], 'reason' => 'R.'],
+                ['paths' => ['tests/Unit/Fixture']],
+                ['paths' => ['tests/Unit/Fixture'], 'reason' => ' '],
+                ['paths' => ['tests/Unit/Fixture'], 'reason' => 'R.', 'tools' => ['phpcs']],
+            ],
+        ];
+
+        yield 'shared exclusions outside the project, the root, or matching nothing' => [
+            null,
+            self::EXCLUDE . '[0].paths holds "/etc/fixtures' . self::OUTSIDE . "\n- "
+            . self::EXCLUDE . '[0].paths holds "tests/../..' . self::OUTSIDE . "\n- "
+            . self::EXCLUDE . '[0].paths holds ".", which is the project root: name a path inside it.' . "\n- "
+            . self::EXCLUDE . '[0].paths holds "tests/Missing", which does not exist.' . "\n- "
+            . self::EXCLUDE . '[0].paths holds "tests/*/Missing", which matches nothing.' . "\n- "
+            . self::EXCLUDE . '[1].paths holds "tests/Unit/*.txt", which matches nothing.',
+            [
+                [
+                    'paths' => ['/etc/fixtures', 'tests/../..', '.', 'tests/Missing', 'tests/*/Missing'],
+                    'reason' => 'R.',
+                ],
+                ['paths' => ['tests/Unit/Fixture', 'tests/Unit/*.txt'], 'reason' => 'R.'],
+            ],
+        ];
+
+        yield 'shared exclusions covering a whole layout directory' => [
+            ['level' => 1],
+            self::AT . '.level is no setting: the settings are ' . self::KEYS . ".\n- "
+            . self::EXCLUDE . '[0].paths holds "src", which covers the whole src directory: name a path inside it.'
+            . "\n- " . self::EXCLUDE . '[0].paths holds "./tests/", which covers the whole tests directory: name a'
+            . " path inside it.\n- "
+            . self::EXCLUDE . '[0].paths holds "bin", which covers the whole bin directory: name a path inside it.'
+            . "\n- " . self::EXCLUDE . '[0].paths holds "public", which covers the whole public directory: name a'
+            . " path inside it.\n- "
+            . self::EXCLUDE . '[1].paths holds "*", which covers the whole bin directory: name a path inside it.'
+            . "\n- " . self::EXCLUDE . '[1].paths holds "*", which covers the whole public directory: name a path'
+            . " inside it.\n- "
+            . self::EXCLUDE . '[1].paths holds "*", which covers the whole src directory: name a path inside it.'
+            . "\n- " . self::EXCLUDE . '[1].paths holds "*", which covers the whole tests directory: name a path'
+            . ' inside it.',
+            [
+                ['paths' => ['src', './tests/', 'bin', 'public'], 'reason' => 'R.'],
+                ['paths' => ['*'], 'reason' => 'R.'],
+            ],
+        ];
     }
 
-    /** @return iterable<string, array{mixed, Run, string|null, array<string, Run>}> */
+    /** @return iterable<string, array{0: mixed, 1: Run, 2: string|null, 3: array<string, Run>, 4?: mixed}> */
     public static function provideValidSettings(): iterable
     {
         $default = ['default' => new Suite(['tests'], null, [])];
@@ -396,6 +475,76 @@ final class SettingsTest extends TestCase
                 ),
             ],
         ];
+
+        yield 'no shared exclusions' => [null, new Run('vendor/autoload.php', $default, [], [], [], []), null, [], []];
+
+        yield 'shared exclusions over the default suite' => [
+            null,
+            new Run(
+                'vendor/autoload.php',
+                ['default' => new Suite(['tests'], null, ['tests/Unit/Fixture'])],
+                [],
+                [],
+                [],
+                [],
+            ),
+            null,
+            [],
+            [['paths' => ['resources', 'tests/Unit/Fixture'], 'reason' => 'Fixtures, not tests.']],
+        ];
+
+        yield 'shared exclusions joining the suites whose directories hold them, each once' => [
+            [
+                'testsuites' => [
+                    'unit' => ['directories' => ['tests/Unit'], 'exclude' => ['tests/Unit/Fixture']],
+                    'integration' => ['directories' => ['tests/Integration']],
+                    'all' => ['directories' => ['tests']],
+                ],
+                'configurations' => [
+                    'e2e' => ['testsuites' => ['e2e' => ['directories' => ['tests/E2E']]]],
+                ],
+            ],
+            new Run(
+                'vendor/autoload.php',
+                [
+                    'unit' => new Suite(['tests/Unit'], null, ['tests/Unit/Fixture']),
+                    'integration' => new Suite(
+                        ['tests/Integration'],
+                        null,
+                        ['tests/Integration/Fixture', 'tests/Integration/CTest.php'],
+                    ),
+                    'all' => new Suite(
+                        ['tests'],
+                        null,
+                        [
+                            'tests/Integration/Fixture',
+                            'tests/Unit/Fixture',
+                            'tests/E2E/DTest.php',
+                            'tests/Integration/CTest.php',
+                        ],
+                    ),
+                ],
+                [],
+                [],
+                [],
+                [],
+            ),
+            null,
+            [
+                'e2e' => new Run(
+                    'vendor/autoload.php',
+                    ['e2e' => new Suite(['tests/E2E'], null, ['tests/E2E/DTest.php'])],
+                    [],
+                    [],
+                    [],
+                    [],
+                ),
+            ],
+            [
+                ['paths' => ['tests/*/Fixture', 'resources/E.php', 'tests/E2E/DTest.php'], 'reason' => 'Fixtures.'],
+                ['paths' => ['tests/Unit/Fixture', './tests/Integration/CTest.php'], 'reason' => 'Generated.'],
+            ],
+        ];
     }
 
     /** @param array<string, Run> $configurations */
@@ -406,10 +555,11 @@ final class SettingsTest extends TestCase
         Run $main,
         string|null $testsuite,
         array $configurations,
+        mixed $exclude = null,
     ): void {
         $directory = new TemporaryProject();
 
-        $parsed = Settings::of($this->project($directory, $settings));
+        $parsed = Settings::of($this->project($directory, $settings, $exclude));
 
         Assert::assertEquals($main, $parsed->main);
 
@@ -420,11 +570,11 @@ final class SettingsTest extends TestCase
 
     #[DataProvider('provideRefusals')]
     #[TestDox('Settings that would weaken the configuration are refused with every problem: $_dataName')]
-    public function testRefusesWeakenedSettings(mixed $settings, string $problems): void
+    public function testRefusesWeakenedSettings(mixed $settings, string $problems, mixed $exclude = null): void
     {
         $directory = new TemporaryProject();
 
-        $project = $this->project($directory, $settings);
+        $project = $this->project($directory, $settings, $exclude);
 
         try {
             Settings::of($project);
@@ -450,5 +600,29 @@ final class SettingsTest extends TestCase
         ]));
 
         Settings::of(Project::at($directory->root));
+    }
+
+    #[TestDox('A shared exclusion takes only "*" as a wildcard, in a root whose name holds glob characters')]
+    public function testTakesOnlyTheStarAsAWildcard(): void
+    {
+        $directory = new TemporaryProject();
+
+        $root = 'a[b]*\\c';
+
+        foreach (['tests/ATest.php', 'tests/[x]?.php', 'tests/xy.php', 'tests/ab.php'] as $file) {
+            $directory->write($root . '/' . $file);
+        }
+
+        $directory->write($root . '/composer.json', (string) json_encode([
+            'extra' => [
+                'bluenostrum' => [
+                    'exclude' => [['paths' => ['tests/[x]?.php', 'tests/[x]*'], 'reason' => 'Fixtures.']],
+                ],
+            ],
+        ]));
+
+        $settings = Settings::of(Project::at($directory->root . '/' . $root));
+
+        Assert::assertEquals(['default' => new Suite(['tests'], null, ['tests/[x]?.php'])], $settings->main->suites);
     }
 }

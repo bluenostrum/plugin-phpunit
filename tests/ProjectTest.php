@@ -36,20 +36,26 @@ final class ProjectTest extends TestCase
         yield 'climbing out' => ['tests/../..', null];
     }
 
-    #[TestDox('The settings are what extra.bluenostrum.phpunit holds, or null')]
+    #[TestDox('The settings and exclusions are what extra.bluenostrum.phpunit and .exclude hold, or null')]
     public function testReadsTheSettings(): void
     {
         $project = new TemporaryProject();
 
-        $project->settings(['bootstrap' => 'tests/bootstrap.php']);
+        $exclude = [['paths' => ['tests/Fixture'], 'reason' => 'R.']];
+
+        $project->settings(['bootstrap' => 'tests/bootstrap.php'], $exclude);
 
         Assert::assertSame(['bootstrap' => 'tests/bootstrap.php'], Project::at($project->root)->settings());
+
+        Assert::assertSame($exclude, Project::at($project->root)->exclude());
 
         Assert::assertSame($project->root . '/composer.json', Project::at($project->root)->file());
 
         $project->composer(['name' => 'acme/app']);
 
         Assert::assertNull(Project::at($project->root)->settings());
+
+        Assert::assertNull(Project::at($project->root)->exclude());
     }
 
     #[TestDox('A composer.json that is not valid JSON is refused, naming the file and keeping the cause')]

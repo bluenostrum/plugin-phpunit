@@ -144,6 +144,26 @@ final class ConfigurationTest extends TestCase
         Assert::assertFileExists($project->root . '/var/phpunit.xml');
     }
 
+    #[TestDox('write() leaves the shared exclusions out of the suites that hold them, not out of the source')]
+    public function testWritesTheSharedExclusions(): void
+    {
+        $project = $this->project(null, 'tests/Fixture/B.php', 'src/Generated.php');
+
+        $project->settings(null, [['paths' => ['tests/Fixture', 'src/Generated.php'], 'reason' => 'Fixtures.']]);
+
+        Configuration::write(Project::at($project->root));
+
+        Assert::assertSame(
+            $this->head('vendor/autoload.php', 'phpunit')
+            . "  <php>\n    <ini name=\"memory_limit\" value=\"512M\"/>\n  </php>\n"
+            . "  <testsuites>\n    <testsuite name=\"default\">\n      <directory>../tests</directory>\n"
+            . "      <exclude>../tests/Fixture</exclude>\n    </testsuite>\n  </testsuites>\n"
+            . "  <source>\n    <include>\n      <directory>../src</directory>\n    </include>\n  </source>\n"
+            . "</phpunit>\n",
+            file_get_contents($project->root . '/var/phpunit.xml'),
+        );
+    }
+
     #[TestDox('write() puts the main configuration and every named one under var/, and returns the settings')]
     public function testWritesUnderVar(): void
     {

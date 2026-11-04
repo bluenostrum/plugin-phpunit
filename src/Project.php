@@ -20,7 +20,8 @@ use function str_starts_with;
 use const JSON_THROW_ON_ERROR;
 
 /**
- * The project PHPUnit runs on: its composer.json and the settings under extra.bluenostrum.phpunit.
+ * The project PHPUnit runs on: its composer.json, the settings under extra.bluenostrum.phpunit and
+ * the paths every tool leaves out under extra.bluenostrum.exclude.
  *
  * @internal Not part of the package's API; the phpunit and coverage commands are.
  */
@@ -60,6 +61,23 @@ final readonly class Project
         }
 
         return new self($root, $composer);
+    }
+
+    /** What extra.bluenostrum holds under the key, or null when composer.json sets nothing there. */
+    private function bluenostrum(string $key): mixed
+    {
+        $extra = $this->map($this->composer['extra'] ?? null);
+
+        return $this->map($extra['bluenostrum'] ?? null)[$key] ?? null;
+    }
+
+    /**
+     * What extra.bluenostrum.exclude holds, the paths every tool leaves out, or null when
+     * composer.json sets nothing there.
+     */
+    public function exclude(): mixed
+    {
+        return $this->bluenostrum(Settings::EXCLUDE);
     }
 
     public function file(): string
@@ -105,8 +123,6 @@ final readonly class Project
     /** What extra.bluenostrum.phpunit holds, or null when composer.json sets nothing there. */
     public function settings(): mixed
     {
-        $extra = $this->map($this->composer['extra'] ?? null);
-
-        return $this->map($extra['bluenostrum'] ?? null)[Settings::KEY] ?? null;
+        return $this->bluenostrum(Settings::KEY);
     }
 }

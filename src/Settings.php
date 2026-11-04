@@ -23,13 +23,18 @@ use function str_starts_with;
  * the bootstrap, PHP ini settings, constants and environment variables, the coverage source
  * besides src, and named configurations for suites outside the verify pipeline, which alone may
  * keep a fixed order, skip coverage metadata or exclude groups, each with a reason. Nothing a
- * setting can say switches a shared strictness setting off in the main configuration.
+ * setting can say switches a shared strictness setting off in the main configuration. The paths
+ * every tool leaves out, under extra.bluenostrum.exclude, join the exclusions of each suite whose
+ * directories hold them.
  *
  * @internal Not part of the package's API; the phpunit and coverage commands are.
  */
 final readonly class Settings
 {
     public const string KEY = 'phpunit';
+
+    /** The key under extra.bluenostrum every tool reads the paths it leaves out from. */
+    public const string EXCLUDE = 'exclude';
 
     /** The bootstrap a configuration runs when the settings name none. */
     public const string BOOTSTRAP = 'vendor/autoload.php';
@@ -106,8 +111,9 @@ final readonly class Settings
      * A named configuration: its suites and PHP settings, and the relaxations it justifies.
      *
      * @param list<string> $source
+     * @param list<string> $excluded
      */
-    private function configuration(string $at, mixed $value, array $source): Run|null
+    private function configuration(string $at, mixed $value, array $source, array $excluded): Run|null
     {
         $entry = $this->reader->object($at, $value, self::CONFIGURATION_KEYS);
 
@@ -117,7 +123,7 @@ final readonly class Settings
 
         return new Run(
             $this->bootstrap($at, $entry['bootstrap'] ?? null),
-            $this->suites($at . '.testsuites', $entry['testsuites'] ?? null, false),
+            $this->suites($at . '.testsuites', $entry['testsuites'] ?? null, false, $excluded),
             $this->ini($at . '.ini', $entry['ini'] ?? null),
             $this->reader->scalars($at . '.const', $entry['const'] ?? null),
             $this->reader->names($at . '.env', $entry['env'] ?? null, 'environment variable'),
@@ -132,10 +138,11 @@ final readonly class Settings
      * The named configurations, each written to var/phpunit-<name>.xml.
      *
      * @param list<string> $source
+     * @param list<string> $excluded
      *
      * @return array<string, Run>
      */
-    private function configurations(mixed $value, array $source): array
+    private function configurations(mixed $value, array $source, array $excluded): array
     {
         $configurations = [];
 
@@ -156,7 +163,7 @@ final readonly class Settings
                 continue;
             }
 
-            $configuration = $this->configuration($at . '.' . $name, $entries[$key], $source);
+            $configuration = $this->configuration($at . '.' . $name, $entries[$key], $source, $excluded);
 
             if (! $configuration instanceof Run) {
                 continue;
@@ -187,6 +194,29 @@ final readonly class Settings
         $this->reader->reason($at, $entry['reason'] ?? null, 'its tests declare no covered code', 'relaxation');
 
         return false;
+    }
+
+    /**
+     * A suite's own exclusions, then each path every tool leaves out that lies in one of the
+     * suite's directories and is not among them already.
+     *
+     * @param list<string> $directories
+     * @param list<string> $exclude
+     * @param list<string> $excluded
+     *
+     * @return list<string>
+     */
+    private function exclude(array $directories, array $exclude, array $excluded): array
+    {
+        foreach ($excluded as $path) {
+            if (! $this->inside($path, $directories) || in_array($path, $exclude, true)) {
+                continue;
+            }
+
+            $exclude[] = $path;
+        }
+
+        return $exclude;
     }
 
     /**
@@ -225,6 +255,50 @@ final readonly class Settings
         }
 
         return $groups;
+    }
+
+    /**
+     * The paths every tool leaves out, from extra.bluenostrum.exclude: each entry's paths and
+     * patterns, expanded against the root, every entry saying why the tools leave them out.
+     *
+     * @return list<string>
+     */
+    private function exclusions(mixed $value): array
+    {
+        $at = 'extra.bluenostrum.' . self::EXCLUDE;
+
+        if ($value === null) {
+            return [];
+        }
+
+        if (! is_array($value) || ! array_is_list($value)) {
+            $this->reader->problems[] = sprintf(
+                '%s must be a list of exclusions, each an object of paths and reason.',
+                $at,
+            );
+
+            return [];
+        }
+
+        $excluded = [];
+
+        foreach (array_keys($value) as $index) {
+            $entryAt = sprintf('%s[%d]', $at, $index);
+
+            $entry = $this->reader->object($entryAt, $value[$index], ['paths', 'reason']);
+
+            if ($entry === null) {
+                continue;
+            }
+
+            foreach ($this->reader->strings($entryAt . '.paths', $entry['paths'] ?? null, 'path', true) as $path) {
+                $excluded = [...$excluded, ...$this->reader->matches($entryAt . '.paths', $path)];
+            }
+
+            $this->reader->reason($entryAt, $entry['reason'] ?? null, 'no tool checks the paths', 'exclusion');
+        }
+
+        return $excluded;
     }
 
     /**
@@ -270,6 +344,15 @@ final readonly class Settings
         return $ini;
     }
 
+    /** @param list<string> $directories */
+    private function inside(string $path, array $directories): bool
+    {
+        return array_any(
+            $directories,
+            static fn (string $directory): bool => str_starts_with($path, $directory . '/'),
+        );
+    }
+
     /** @throws InvalidSettings */
     public static function of(Project $project): self
     {
@@ -307,11 +390,13 @@ final readonly class Settings
     {
         $settings = $this->reader->object(self::AT, $settings, self::KEYS, false) ?? [];
 
+        $excluded = $this->exclusions($this->project->exclude());
+
         $source = $this->source($settings['source'] ?? null);
 
         $main = new Run(
             $this->bootstrap(self::AT, $settings['bootstrap'] ?? null),
-            $this->suites(self::AT . '.testsuites', $settings['testsuites'] ?? null, true),
+            $this->suites(self::AT . '.testsuites', $settings['testsuites'] ?? null, true, $excluded),
             $this->ini(self::AT . '.ini', $settings['ini'] ?? null),
             $this->reader->scalars(self::AT . '.const', $settings['const'] ?? null),
             $this->reader->names(self::AT . '.env', $settings['env'] ?? null, 'environment variable'),
@@ -321,7 +406,7 @@ final readonly class Settings
         return new self(
             $this->testsuite($settings['testsuite'] ?? null, $main),
             $main,
-            $this->configurations($settings['configurations'] ?? null, $source),
+            $this->configurations($settings['configurations'] ?? null, $source, $excluded),
             $this->project,
         );
     }
@@ -358,8 +443,13 @@ final readonly class Settings
         return $source;
     }
 
-    /** One suite: its directories, the file suffix and the paths inside them it leaves out. */
-    private function suite(string $at, mixed $value): Suite|null
+    /**
+     * One suite: its directories, the file suffix and the paths inside them it leaves out, its own
+     * and those every tool leaves out.
+     *
+     * @param list<string> $excluded
+     */
+    private function suite(string $at, mixed $value, array $excluded): Suite|null
     {
         $entry = $this->reader->object($at, $value, ['directories', 'suffix', 'exclude']);
 
@@ -390,12 +480,7 @@ final readonly class Settings
         $exclude = [];
 
         foreach ($this->reader->paths($at . '.exclude', $entry['exclude'] ?? null) as $path) {
-            $inside = array_any(
-                $directories,
-                static fn (string $directory): bool => str_starts_with($path, $directory . '/'),
-            );
-
-            if (! $inside) {
+            if (! $this->inside($path, $directories)) {
                 $this->reader->problems[] = sprintf(
                     '%s.exclude holds "%s", which lies in none of the suite\'s directories: name a path inside them.',
                     $at,
@@ -408,19 +493,21 @@ final readonly class Settings
             $exclude[] = $path;
         }
 
-        return new Suite($directories, $suffix, $exclude);
+        return new Suite($directories, $suffix, $this->exclude($directories, $exclude, $excluded));
     }
 
     /**
      * The test suites a configuration declares; for the main configuration, one over tests/ when it
-     * declares none.
+     * declares none. Each leaves out the paths every tool leaves out that lie in its directories.
+     *
+     * @param list<string> $excluded
      *
      * @return array<string, Suite>
      */
-    private function suites(string $at, mixed $value, bool $main): array
+    private function suites(string $at, mixed $value, bool $main, array $excluded): array
     {
         if ($value === null && $main && is_dir($this->project->root . '/tests')) {
-            return ['default' => new Suite(['tests'], null, [])];
+            return ['default' => new Suite(['tests'], null, $this->exclude(['tests'], [], $excluded))];
         }
 
         $entries = $this->reader->map($at, $value, 'test suites');
@@ -447,7 +534,7 @@ final readonly class Settings
                 continue;
             }
 
-            $suite = $this->suite($at . '.' . $name, $entries[$key]);
+            $suite = $this->suite($at . '.' . $name, $entries[$key], $excluded);
 
             if (! $suite instanceof Suite) {
                 continue;
