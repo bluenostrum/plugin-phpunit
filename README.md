@@ -6,12 +6,14 @@ nothing that weakens it.
 
 ## Installation
 
+The package is private; it is served by the bluenostrum Composer registry, which needs read access
+to the bluenostrum repositories on GitHub:
+
 ```json
 "repositories": [
     {
-        "name": "plugin-phpunit",
-        "type": "vcs",
-        "url": "https://github.com/bluenostrum/plugin-phpunit"
+        "type": "composer",
+        "url": "https://bluenostrum.com/packages"
     }
 ]
 ```
