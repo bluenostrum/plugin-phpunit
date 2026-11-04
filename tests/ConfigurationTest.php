@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Bluenostrum\PhpUnit\Tests;
 
+use Bluenostrum\Composer\InvalidSettings;
+use Bluenostrum\Composer\Project;
 use Bluenostrum\PhpUnit\Configuration;
-use Bluenostrum\PhpUnit\InvalidSettings;
-use Bluenostrum\PhpUnit\Project;
 use Bluenostrum\PhpUnit\Run;
 use Bluenostrum\PhpUnit\Suite;
 use PHPUnit\Framework\Assert;

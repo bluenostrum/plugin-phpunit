@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Bluenostrum\PhpUnit;
 
+use Bluenostrum\Composer\Problems;
+use Bluenostrum\Composer\Project;
+
 use function addcslashes;
 use function array_all;
 use function array_diff;
@@ -29,13 +32,13 @@ use function substr;
 use function trim;
 
 /**
- * Reads the shapes the settings are made of, collecting a problem, one line with its fix, for
- * each value that has the wrong shape: objects with known fields, maps, lists of strings, paths
- * inside the project and reasons.
+ * Reads the shapes the settings are made of that the shared Problems does not, adding a problem,
+ * one line with its fix, for each value that has the wrong shape: objects with known fields, maps,
+ * names, existing paths inside the project and the paths every tool leaves out.
  *
  * @internal Not part of the package's API; the phpunit and coverage commands are.
  */
-final class Reader
+final readonly class Reader
 {
     /** A PHP constant or environment variable name. */
     private const string NAME = '/^[A-Za-z_][A-Za-z0-9_]*$/D';
@@ -43,11 +46,9 @@ final class Reader
     /** The layout directories no path the tools leave out may cover whole. */
     private const array LAYOUT = ['bin', 'public', 'src', 'tests'];
 
-    /** @var list<string> */
-    public array $problems = [];
-
     public function __construct(
-        private readonly string $root,
+        private string $root,
+        private Problems $problems,
     ) {
     }
 
@@ -107,7 +108,7 @@ final class Reader
         $object = $this->asObject($value);
 
         if ($object === null) {
-            $this->problems[] = sprintf('%s must be an object of %s.', $at, $what);
+            $this->problems->add(sprintf('%s must be an object of %s.', $at, $what));
 
             return [];
         }
@@ -126,15 +127,19 @@ final class Reader
     {
         $relative = Project::relative($path);
 
-        if ($relative === null || $relative === '') {
-            $this->problems[] = $relative === null
-                ? $this->outside($at, $path)
-                : sprintf(
-                    '%s holds "%s", which is the whole project: name the files or directories in it that hold no'
-                    . ' code to check.',
-                    $at,
-                    $path,
-                );
+        if ($relative === null) {
+            $this->problems->outside($at, $path);
+
+            return [];
+        }
+
+        if ($relative === '') {
+            $this->problems->add(sprintf(
+                '%s holds "%s", which is the whole project: name the files or directories in it that hold no code to'
+                . ' check.',
+                $at,
+                $path,
+            ));
 
             return [];
         }
@@ -145,7 +150,7 @@ final class Reader
         $found = $found === false ? [] : $found;
 
         if ($found === []) {
-            $this->problems[] = sprintf('%s holds "%s", which matches nothing.', $at, $path);
+            $this->problems->add(sprintf('%s holds "%s", which matches nothing.', $at, $path));
         }
 
         $matches = array_map(fn (string $match): string => substr($match, strlen($this->root) + 1), $found);
@@ -155,13 +160,13 @@ final class Reader
                 continue;
             }
 
-            $this->problems[] = sprintf(
+            $this->problems->add(sprintf(
                 '%s holds "%s", which covers all of %s/: name the files or directories inside it that hold no code'
                 . ' to check.',
                 $at,
                 $path,
                 $directory,
-            );
+            ));
         }
 
         return $matches;
@@ -194,7 +199,7 @@ final class Reader
             $name = (string) $key;
 
             if (preg_match(self::NAME, $name) !== 1) {
-                $this->problems[] = sprintf('%s holds "%s", which is no %s name.', $at, $name, $what);
+                $this->problems->add(sprintf('%s holds "%s", which is no %s name.', $at, $name, $what));
 
                 continue;
             }
@@ -202,7 +207,7 @@ final class Reader
             $string = $this->string($map[$key]);
 
             if ($string === null) {
-                $this->problems[] = sprintf('%s.%s must be a string.', $at, $name);
+                $this->problems->add(sprintf('%s.%s must be a string.', $at, $name));
 
                 continue;
             }
@@ -236,7 +241,7 @@ final class Reader
         $object = $this->asObject($value);
 
         if ($object === null) {
-            $this->problems[] = sprintf('%s must be an object of %s.', $at, $this->named($fields));
+            $this->problems->add(sprintf('%s must be an object of %s.', $at, $this->named($fields)));
 
             return null;
         }
@@ -246,24 +251,15 @@ final class Reader
                 continue;
             }
 
-            $this->problems[] = sprintf(
+            $this->problems->add(sprintf(
                 '%s.%s is no setting: %s.',
                 $at,
                 $field,
                 $holds ?? 'the settings are ' . $this->named($fields),
-            );
+            ));
         }
 
         return $object;
-    }
-
-    private function outside(string $at, string $path): string
-    {
-        return sprintf(
-            '%s holds "%s", which is no path inside the project: name one relative to the root, without "..".',
-            $at,
-            $path,
-        );
     }
 
     /**
@@ -275,13 +271,13 @@ final class Reader
         $relative = Project::relative($path);
 
         if ($relative === null || $relative === '') {
-            $this->problems[] = $this->outside($at, $path);
+            $this->problems->outside($at, $path);
 
             return null;
         }
 
         if (! file_exists($this->root . '/' . $relative)) {
-            $this->problems[] = sprintf('%s holds "%s", which does not exist.', $at, $path);
+            $this->problems->add(sprintf('%s holds "%s", which does not exist.', $at, $path));
 
             return null;
         }
@@ -290,16 +286,16 @@ final class Reader
     }
 
     /**
-     * The existing paths a list holds, relative to the root.
+     * The existing paths the list at $at.$field holds, relative to the root.
      *
      * @return list<string>
      */
-    public function paths(string $at, mixed $value, bool $required = false): array
+    public function paths(string $at, string $field, mixed $value, bool $required = false): array
     {
         $paths = [];
 
-        foreach ($this->strings($at, $value, 'path', $required) as $path) {
-            $relative = $this->path($at, $path);
+        foreach ($this->problems->strings($at, $field, $value, 'path', required: $required) as $path) {
+            $relative = $this->path($at . '.' . $field, $path);
 
             if ($relative === null) {
                 continue;
@@ -309,15 +305,6 @@ final class Reader
         }
 
         return $paths;
-    }
-
-    public function reason(string $at, mixed $reason, string $why, string $what): void
-    {
-        if (is_string($reason) && trim($reason) !== '') {
-            return;
-        }
-
-        $this->problems[] = sprintf('%s.reason must say why %s: no %s goes without one.', $at, $why, $what);
     }
 
     /** The value when it is a string, a number or a boolean; else null. */
@@ -341,7 +328,7 @@ final class Reader
             $name = (string) $key;
 
             if (preg_match(self::NAME, $name) !== 1) {
-                $this->problems[] = sprintf('%s holds "%s", which is no constant name.', $at, $name);
+                $this->problems->add(sprintf('%s holds "%s", which is no constant name.', $at, $name));
 
                 continue;
             }
@@ -349,7 +336,7 @@ final class Reader
             $scalar = $this->scalar($map[$key]);
 
             if ($scalar === null) {
-                $this->problems[] = sprintf('%s.%s must be a string, a number or a boolean.', $at, $name);
+                $this->problems->add(sprintf('%s.%s must be a string, a number or a boolean.', $at, $name));
 
                 continue;
             }
@@ -366,39 +353,6 @@ final class Reader
         return is_string($value) ? $value : null;
     }
 
-    /**
-     * The non-blank strings a list holds; none when it is left out and not required, or with a
-     * problem when it holds anything else.
-     *
-     * @return list<string>
-     */
-    public function strings(string $at, mixed $value, string $item, bool $required = false): array
-    {
-        if ($value === null && ! $required) {
-            return [];
-        }
-
-        if (! is_array($value) || ! array_is_list($value) || $value === []) {
-            $this->problems[] = sprintf('%s must list at least one %s.', $at, $item);
-
-            return [];
-        }
-
-        $strings = [];
-
-        foreach ($value as $entry) {
-            if (! is_string($entry) || trim($entry) === '') {
-                $this->problems[] = sprintf('%s must hold %ss only.', $at, $item);
-
-                return [];
-            }
-
-            $strings[] = $entry;
-        }
-
-        return $strings;
-    }
-
     /** The value when it is a non-blank string; null, with a problem, when it is anything else. */
     public function text(string $at, mixed $value, string $what): string|null
     {
@@ -406,7 +360,7 @@ final class Reader
             return $value;
         }
 
-        $this->problems[] = sprintf('%s must be %s.', $at, $what);
+        $this->problems->add(sprintf('%s must be %s.', $at, $what));
 
         return null;
     }

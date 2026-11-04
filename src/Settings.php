@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Bluenostrum\PhpUnit;
 
+use Bluenostrum\Composer\InvalidSettings;
+use Bluenostrum\Composer\Problems;
+use Bluenostrum\Composer\Project;
+
 use function array_any;
 use function array_is_list;
 use function array_key_exists;
@@ -33,13 +37,16 @@ final readonly class Settings
 {
     public const string KEY = 'phpunit';
 
-    /** The key under extra.bluenostrum every tool reads the paths it leaves out from. */
-    public const string EXCLUDE = 'exclude';
-
     /** The bootstrap a configuration runs when the settings name none. */
     public const string BOOTSTRAP = 'vendor/autoload.php';
 
     private const string AT = 'extra.bluenostrum.' . self::KEY;
+
+    /** Where every tool reads the paths it leaves out from. */
+    private const string EXCLUDE = 'extra.bluenostrum.exclude';
+
+    /** How the refusal of the settings reads after the file. */
+    private const string FAULT = 'weakens the PHPUnit configuration';
 
     private const array KEYS = [
         'testsuite',
@@ -77,9 +84,14 @@ final readonly class Settings
     /** An ini setting name, such as zend.assertions. */
     private const string INI = '/^[A-Za-z_][A-Za-z0-9_.]*$/D';
 
+    private Problems $problems;
+
     private Reader $reader;
 
-    /** Reads extra.bluenostrum.exclude, whose problems follow those of the settings. */
+    /** The problems of extra.bluenostrum.exclude, which follow those of the settings. */
+    private Problems $exclusionProblems;
+
+    /** Reads extra.bluenostrum.exclude into its own problems. */
     private Reader $shared;
 
     /** @param array<string, Run> $configurations */
@@ -89,9 +101,13 @@ final readonly class Settings
         public array $configurations,
         private Project $project,
     ) {
-        $this->reader = new Reader($project->root);
+        $this->problems = new Problems();
 
-        $this->shared = new Reader($project->root);
+        $this->reader = new Reader($project->root, $this->problems);
+
+        $this->exclusionProblems = new Problems();
+
+        $this->shared = new Reader($project->root, $this->exclusionProblems);
     }
 
     /** The bootstrap a configuration runs: the settings' file, or vendor/autoload.php. */
@@ -106,7 +122,7 @@ final readonly class Settings
         $path = $text === null ? null : $this->reader->path($at . '.bootstrap', $text);
 
         if ($path !== null && ! is_file($this->project->root . '/' . $path)) {
-            $this->reader->problems[] = sprintf('%s.bootstrap holds "%s", which is no file.', $at, $path);
+            $this->problems->add(sprintf('%s.bootstrap holds "%s", which is no file.', $at, $path));
         }
 
         return $path ?? self::BOOTSTRAP;
@@ -159,11 +175,11 @@ final readonly class Settings
             $name = (string) $key;
 
             if (preg_match(self::CONFIGURATION, $name) !== 1) {
-                $this->reader->problems[] = sprintf(
+                $this->problems->add(sprintf(
                     '%s holds "%s", which is no configuration name: use lower-case letters, digits and dashes.',
                     $at,
                     $name,
-                );
+                ));
 
                 continue;
             }
@@ -190,13 +206,13 @@ final readonly class Settings
         }
 
         if (($entry['required'] ?? null) !== false) {
-            $this->reader->problems[] = sprintf(
+            $this->problems->add(sprintf(
                 '%s.required must be false: a configuration requires coverage metadata unless it says it does not.',
                 $at,
-            );
+            ));
         }
 
-        $this->reader->reason($at, $entry['reason'] ?? null, 'its tests declare no covered code', 'relaxation');
+        $this->problems->reason($at, $entry['reason'] ?? null, 'its tests declare no covered code', 'relaxation');
 
         return false;
     }
@@ -236,7 +252,7 @@ final readonly class Settings
         }
 
         if (! is_array($value) || ! array_is_list($value) || $value === []) {
-            $this->reader->problems[] = sprintf('%s must list at least one exclusion.', $at);
+            $this->problems->add(sprintf('%s must list at least one exclusion.', $at));
 
             return [];
         }
@@ -252,11 +268,11 @@ final readonly class Settings
                 continue;
             }
 
-            $listed = $this->reader->strings($entryAt . '.groups', $entry['groups'] ?? null, 'group', true);
+            $listed = $this->problems->strings($entryAt, 'groups', $entry['groups'] ?? null, 'group', required: true);
 
             $groups = [...$groups, ...$listed];
 
-            $this->reader->reason($entryAt, $entry['reason'] ?? null, 'the groups must not run', 'excluded group');
+            $this->problems->reason($entryAt, $entry['reason'] ?? null, 'the groups must not run', 'excluded group');
         }
 
         return $groups;
@@ -270,29 +286,20 @@ final readonly class Settings
      */
     private function exclusions(mixed $value): array
     {
-        $at = 'extra.bluenostrum.' . self::EXCLUDE;
-
-        if ($value === null) {
-            return [];
-        }
-
-        if (! is_array($value) || ! array_is_list($value)) {
-            $this->shared->problems[] = sprintf(
-                '%s must be a list of exclusions, each an object of paths and reason.',
-                $at,
-            );
-
-            return [];
-        }
+        $entries = $this->exclusionProblems->list(
+            self::EXCLUDE,
+            $value,
+            'a list of exclusions, each an object of paths and reason',
+        );
 
         $excluded = [];
 
-        foreach (array_keys($value) as $index) {
-            $entryAt = sprintf('%s[%d]', $at, $index);
+        foreach (array_keys($entries) as $index) {
+            $entryAt = sprintf('%s[%d]', self::EXCLUDE, $index);
 
             $entry = $this->shared->object(
                 $entryAt,
-                $value[$index],
+                $entries[$index],
                 ['paths', 'reason'],
                 holds: 'an exclusion holds paths and reason',
             );
@@ -301,11 +308,18 @@ final readonly class Settings
                 continue;
             }
 
-            foreach ($this->shared->strings($entryAt . '.paths', $entry['paths'] ?? null, 'path', true) as $path) {
+            $problems = $this->exclusionProblems;
+
+            foreach ($problems->strings($entryAt, 'paths', $entry['paths'] ?? null, 'path', required: true) as $path) {
                 $excluded = [...$excluded, ...$this->shared->matches($entryAt . '.paths', $path)];
             }
 
-            $this->shared->reason($entryAt, $entry['reason'] ?? null, 'the paths hold no code to check', 'exclusion');
+            $this->exclusionProblems->reason(
+                $entryAt,
+                $entry['reason'] ?? null,
+                'the paths hold no code to check',
+                'exclusion',
+            );
         }
 
         return $excluded;
@@ -326,18 +340,18 @@ final readonly class Settings
             $name = (string) $key;
 
             if (preg_match(self::INI, $name) !== 1) {
-                $this->reader->problems[] = sprintf('%s holds "%s", which is no ini setting name.', $at, $name);
+                $this->problems->add(sprintf('%s holds "%s", which is no ini setting name.', $at, $name));
 
                 continue;
             }
 
             if (array_key_exists($name, self::SHARED_INI)) {
-                $this->reader->problems[] = sprintf(
+                $this->problems->add(sprintf(
                     '%s holds %s, which no project sets: %s.',
                     $at,
                     $name,
                     self::SHARED_INI[$name],
-                );
+                ));
 
                 continue;
             }
@@ -368,12 +382,12 @@ final readonly class Settings
     {
         $settings = new self(null, new Run(self::BOOTSTRAP, [], [], [], [], []), [], $project);
 
-        $parsed = $settings->parse($project->settings());
+        $parsed = $settings->parse($project->settings(self::KEY));
 
-        $problems = [...$settings->reader->problems, ...$settings->shared->problems];
+        $problems = [...$settings->problems->all(), ...$settings->exclusionProblems->all()];
 
         if ($problems !== []) {
-            throw InvalidSettings::of($project->file(), $problems);
+            throw InvalidSettings::of($project->file(), self::FAULT, $problems);
         }
 
         return $parsed;
@@ -388,7 +402,7 @@ final readonly class Settings
             return false;
         }
 
-        $this->reader->reason(
+        $this->problems->reason(
             $at,
             $entry['reason'] ?? null,
             'the tests must run in their declared order',
@@ -432,7 +446,7 @@ final readonly class Settings
     {
         $source = [];
 
-        foreach ($this->reader->strings(self::AT . '.source', $value, 'path') as $entry) {
+        foreach ($this->problems->strings(self::AT, 'source', $value, 'path') as $entry) {
             $path = $this->reader->path(self::AT . '.source', $entry);
 
             if ($path === null) {
@@ -440,11 +454,11 @@ final readonly class Settings
             }
 
             if ($path === 'src' || str_starts_with($path, 'src/') || in_array($path, $source, true)) {
-                $this->reader->problems[] = sprintf(
+                $this->problems->add(sprintf(
                     '%s.source holds "%s", which the coverage measures already: remove it.',
                     self::AT,
                     $path,
-                );
+                ));
 
                 continue;
             }
@@ -471,13 +485,13 @@ final readonly class Settings
 
         $directories = [];
 
-        foreach ($this->reader->paths($at . '.directories', $entry['directories'] ?? null, true) as $directory) {
+        foreach ($this->reader->paths($at, 'directories', $entry['directories'] ?? null, true) as $directory) {
             if (! is_dir($this->project->root . '/' . $directory)) {
-                $this->reader->problems[] = sprintf(
+                $this->problems->add(sprintf(
                     '%s.directories holds "%s", which is no directory.',
                     $at,
                     $directory,
-                );
+                ));
 
                 continue;
             }
@@ -491,13 +505,13 @@ final readonly class Settings
 
         $exclude = [];
 
-        foreach ($this->reader->paths($at . '.exclude', $entry['exclude'] ?? null) as $path) {
+        foreach ($this->reader->paths($at, 'exclude', $entry['exclude'] ?? null) as $path) {
             if (! $this->inside($path, $directories)) {
-                $this->reader->problems[] = sprintf(
+                $this->problems->add(sprintf(
                     '%s.exclude holds "%s", which lies in none of the suite\'s directories: name a path inside them.',
                     $at,
                     $path,
-                );
+                ));
 
                 continue;
             }
@@ -525,9 +539,9 @@ final readonly class Settings
         $entries = $this->reader->map($at, $value, 'test suites');
 
         if ($entries === []) {
-            $this->reader->problems[] = $main && $value === null
+            $this->problems->add($main && $value === null
                 ? sprintf('%s must declare the test suites: there is no tests/ for the default one.', $at)
-                : sprintf('%s must declare at least one test suite.', $at);
+                : sprintf('%s must declare at least one test suite.', $at));
         }
 
         $suites = [];
@@ -536,12 +550,12 @@ final readonly class Settings
             $name = (string) $key;
 
             if (preg_match(self::SUITE, $name) !== 1) {
-                $this->reader->problems[] = sprintf(
+                $this->problems->add(sprintf(
                     '%s holds "%s", which is no test suite name: start with a letter, then letters, digits,'
                     . ' dashes and underscores.',
                     $at,
                     $name,
-                );
+                ));
 
                 continue;
             }
@@ -571,12 +585,12 @@ final readonly class Settings
             return $testsuite;
         }
 
-        $this->reader->problems[] = sprintf(
+        $this->problems->add(sprintf(
             '%s.testsuite holds "%s", which is no test suite: the suites are %s.',
             self::AT,
             $testsuite,
             implode(', ', array_keys($main->suites)),
-        );
+        ));
 
         return null;
     }

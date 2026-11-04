@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Bluenostrum\PhpUnit\Composer;
 
+use Bluenostrum\Composer\Project;
 use Bluenostrum\PhpUnit\Configuration;
-use Bluenostrum\PhpUnit\Project;
 use Bluenostrum\PhpUnit\Settings;
 use Composer\Composer;
 use Composer\IO\IOInterface;

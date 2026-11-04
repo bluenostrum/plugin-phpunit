@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Bluenostrum\PhpUnit;
 
+use Bluenostrum\Composer\InvalidSettings;
+use Bluenostrum\Composer\Project;
 use DOMDocument;
 use DOMElement;
 use RuntimeException;

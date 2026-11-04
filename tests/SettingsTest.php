@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Bluenostrum\PhpUnit\Tests;
 
-use Bluenostrum\PhpUnit\InvalidSettings;
-use Bluenostrum\PhpUnit\Project;
+use Bluenostrum\Composer\InvalidSettings;
+use Bluenostrum\Composer\Project;
 use Bluenostrum\PhpUnit\Reader;
 use Bluenostrum\PhpUnit\Run;
 use Bluenostrum\PhpUnit\Settings;
@@ -25,7 +25,6 @@ use function sprintf;
 #[CoversClass(Reader::class)]
 #[CoversClass(Run::class)]
 #[CoversClass(Suite::class)]
-#[CoversClass(InvalidSettings::class)]
 final class SettingsTest extends TestCase
 {
     private const string AT = 'extra.bluenostrum.phpunit';
@@ -376,6 +375,13 @@ final class SettingsTest extends TestCase
             ],
         ];
 
+        yield 'a shared exclusion that is an empty object' => [
+            null,
+            self::EXCLUDE . "[0].paths must list at least one path.\n- "
+            . self::EXCLUDE . '[0]' . self::REASON,
+            [[]],
+        ];
+
         yield 'shared exclusions outside the project, the whole project, or matching nothing' => [
             null,
             self::EXCLUDE . '[0].paths holds "/etc/fixtures' . self::OUTSIDE . "\n- "
@@ -619,9 +625,11 @@ final class SettingsTest extends TestCase
 
         $directory->settings(null);
 
-        $this->expectExceptionObject(InvalidSettings::of($directory->root . '/composer.json', [
-            self::AT . '.testsuites must declare the test suites: there is no tests/ for the default one.',
-        ]));
+        $this->expectExceptionObject(InvalidSettings::of(
+            $directory->root . '/composer.json',
+            'weakens the PHPUnit configuration',
+            [self::AT . '.testsuites must declare the test suites: there is no tests/ for the default one.'],
+        ));
 
         Settings::of(Project::at($directory->root));
     }
