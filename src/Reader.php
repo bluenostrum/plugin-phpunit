@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Bluenostrum\PhpUnit;
 
 use function addcslashes;
+use function array_all;
+use function array_diff;
 use function array_is_list;
 use function array_keys;
+use function array_map;
 use function array_pop;
 use function file_exists;
 use function glob;
@@ -14,12 +17,13 @@ use function implode;
 use function in_array;
 use function is_array;
 use function is_bool;
+use function is_dir;
 use function is_float;
 use function is_int;
 use function is_string;
 use function preg_match;
+use function scandir;
 use function sprintf;
-use function str_contains;
 use function strlen;
 use function substr;
 use function trim;
@@ -62,6 +66,34 @@ final class Reader
     }
 
     /**
+     * Whether the matches cover a directory: hold it, or every entry directly inside it, dotfiles
+     * included, when it has any.
+     *
+     * @param list<string> $matches
+     */
+    private function covers(string $directory, array $matches): bool
+    {
+        if (in_array($directory, $matches, true)) {
+            return true;
+        }
+
+        $path = $this->root . '/' . $directory;
+
+        $entries = is_dir($path) ? scandir($path) : false;
+
+        if ($entries === false) {
+            return false;
+        }
+
+        $entries = array_diff($entries, ['.', '..']);
+
+        return $entries !== [] && array_all(
+            $entries,
+            static fn (string $entry): bool => in_array($directory . '/' . $entry, $matches, true),
+        );
+    }
+
+    /**
      * The entries of a map keyed by name; none, with a problem, when it is no object.
      *
      * @return array<mixed>
@@ -85,9 +117,8 @@ final class Reader
 
     /**
      * The existing paths, relative to the root, a path or a pattern names, where "*" matches any
-     * characters within one path segment; none, with a problem, when it is outside the project,
-     * the root itself or matches nothing, and with a problem for each match that is a whole
-     * layout directory.
+     * characters within one path segment; with a problem when it is outside the project, the whole
+     * project or matches nothing, and for each layout directory its matches cover.
      *
      * @return list<string>
      */
@@ -98,7 +129,12 @@ final class Reader
         if ($relative === null || $relative === '') {
             $this->problems[] = $relative === null
                 ? $this->outside($at, $path)
-                : sprintf('%s holds "%s", which is the project root: name a path inside it.', $at, $path);
+                : sprintf(
+                    '%s holds "%s", which is the whole project: name the files or directories in it that hold no'
+                    . ' code to check.',
+                    $at,
+                    $path,
+                );
 
             return [];
         }
@@ -109,31 +145,23 @@ final class Reader
         $found = $found === false ? [] : $found;
 
         if ($found === []) {
-            $this->problems[] = sprintf(
-                '%s holds "%s", which %s.',
-                $at,
-                $path,
-                str_contains($relative, '*') ? 'matches nothing' : 'does not exist',
-            );
+            $this->problems[] = sprintf('%s holds "%s", which matches nothing.', $at, $path);
         }
 
-        $matches = [];
+        $matches = array_map(fn (string $match): string => substr($match, strlen($this->root) + 1), $found);
 
-        foreach ($found as $match) {
-            $match = substr($match, strlen($this->root) + 1);
-
-            if (in_array($match, self::LAYOUT, true)) {
-                $this->problems[] = sprintf(
-                    '%s holds "%s", which covers the whole %s directory: name a path inside it.',
-                    $at,
-                    $path,
-                    $match,
-                );
-
+        foreach (self::LAYOUT as $directory) {
+            if (! $this->covers($directory, $matches)) {
                 continue;
             }
 
-            $matches[] = $match;
+            $this->problems[] = sprintf(
+                '%s holds "%s", which covers all of %s/: name the files or directories inside it that hold no code'
+                . ' to check.',
+                $at,
+                $path,
+                $directory,
+            );
         }
 
         return $matches;
@@ -187,14 +215,20 @@ final class Reader
 
     /**
      * An object with its fields checked against the known ones; null, with a problem, when it is no
-     * object. Null when the value is left out and $required is false, without a problem.
+     * object. Null when the value is left out and $required is false, without a problem. An unknown
+     * field's problem ends with $holds, what the object holds, or else names the settings.
      *
      * @param list<string> $fields
      *
      * @return array<mixed>|null
      */
-    public function object(string $at, mixed $value, array $fields, bool $required = true): array|null
-    {
+    public function object(
+        string $at,
+        mixed $value,
+        array $fields,
+        bool $required = true,
+        string|null $holds = null,
+    ): array|null {
         if ($value === null && ! $required) {
             return null;
         }
@@ -213,10 +247,10 @@ final class Reader
             }
 
             $this->problems[] = sprintf(
-                '%s.%s is no setting: the settings are %s.',
+                '%s.%s is no setting: %s.',
                 $at,
                 $field,
-                $this->named($fields),
+                $holds ?? 'the settings are ' . $this->named($fields),
             );
         }
 

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `extra.bluenostrum.exclude`, the paths no bluenostrum tool checks, listed once for every tool plugin: a list of entries, each its `paths` (relative to the root, `*` matching within one path segment) and the `reason`. Each matched path a suite's directories hold joins that suite's `<exclude>`, in the main configuration, the default suite over `tests/` and every named configuration, written once when the suite excludes it already; the coverage source does not change. Exclusions of the wrong shape, without a reason, outside the project, matching nothing, or covering the root or a whole `bin`, `public`, `src` or `tests` are refused with the other problems.
+- `extra.bluenostrum.exclude`, the paths no bluenostrum tool checks, listed once for every tool plugin: a list of entries, each its `paths` (relative to the root, `*` matching within one path segment) and the `reason`. Each matched path a suite's directories hold joins that suite's `<exclude>`, in the main configuration, the default suite over `tests/` and every named configuration, written once when the suite excludes it already; the coverage source does not change. Exclusions of the wrong shape, without a reason, outside the project, matching nothing, being the whole project, or covering all of `bin`, `public`, `src` or `tests` (the directory itself, or every entry directly inside it, dotfiles included) are refused, listed after the problems of `extra.bluenostrum.phpunit`. Excluding `tests/Fixture` leaves `tests/FixtureTest.php` and `tests/Fixtures/` alone.
 
 ## [1.0.0] - 2026-11-04
 

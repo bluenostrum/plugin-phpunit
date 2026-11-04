@@ -169,6 +169,36 @@ final class PhpunitCommandTest extends TestCase
         Assert::assertSame(1, $failing->getExitCode(), $failing->getOutput());
     }
 
+    #[TestDox('leaves a shared exclusion out of the run, but not the siblings sharing its prefix')]
+    public function testLeavesTheSharedExclusionsOut(): void
+    {
+        $project = $this->project();
+
+        $project->composer([
+            'extra' => [
+                'bluenostrum' => [
+                    'phpunit' => self::SETTINGS,
+                    'exclude' => [['paths' => ['tests/Unit/Fixture'], 'reason' => 'Fixtures, not tests.']],
+                ],
+            ],
+        ]);
+
+        $project->write('tests/Unit/Fixture/BrokenTest.php', $this->test('Unit\\Fixture', 'Broken', 'self::fail();'));
+
+        $project->write('tests/Unit/FixtureTest.php', $this->test('Unit', 'Fixture', 'self::assertTrue(true);'));
+
+        $project->write(
+            'tests/Unit/Fixtures/OtherTest.php',
+            $this->test('Unit\\Fixtures', 'Other', 'self::assertTrue(true);'),
+        );
+
+        $process = $this->command($project, 'phpunit');
+
+        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+
+        Assert::assertStringContainsString('OK (3 tests, 3 assertions)', $process->getOutput());
+    }
+
     #[TestDox('--configuration and --testsuite must name what the settings declare')]
     public function testRefusesUndeclaredNames(): void
     {

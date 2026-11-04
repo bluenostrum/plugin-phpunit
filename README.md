@@ -127,7 +127,11 @@ once under `extra.bluenostrum.exclude`, which every bluenostrum tool plugin read
 }
 ```
 
-A path is relative to the root; `*` matches any characters within one path segment. Each path a
+A path is relative to the root; `*` is the only wildcard and matches any characters within one
+path segment. A path may not cover a whole `bin`, `public`, `src` or `tests`: match the directory
+itself, or every file and directory directly inside it, dotfiles included, so `src/*` is refused,
+and `src/*.php` too when `src` holds only PHP files. Excluding `tests/Fixture` leaves
+`tests/FixtureTest.php` and `tests/Fixtures/` alone. Each path a
 suite's directories hold joins that suite's `exclude`, in the main configuration and every named
 one, and once only when the suite excludes it already; a path no suite's directories hold is left
 to the other tools. The coverage source does not change.
@@ -146,8 +150,9 @@ configuration, and write nothing:
   that gives no reason; `ordered`, `coverageMetadata` or `excludeGroups` in the main
   configuration, which accepts none of them.
 - Exclusions that are no list; an entry that is no object of `paths` and `reason`, lists no path or
-  gives no reason; a path that is absolute, climbs out with `..`, is the root, matches nothing, or
-  covers the whole of `bin`, `public`, `src` or `tests`.
+  gives no reason; a path that is absolute, climbs out with `..`, is the whole project, matches
+  nothing, or covers all of `bin`, `public`, `src` or `tests`. These are listed after the
+  problems of `extra.bluenostrum.phpunit`.
 - A field or setting it does not know, so nothing switches a shared strictness setting off.
 
 `extra.bluenostrum.plugin` in this package's `composer.json` declares the `phpunit` command and

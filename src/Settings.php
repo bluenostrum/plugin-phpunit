@@ -79,6 +79,9 @@ final readonly class Settings
 
     private Reader $reader;
 
+    /** Reads extra.bluenostrum.exclude, whose problems follow those of the settings. */
+    private Reader $shared;
+
     /** @param array<string, Run> $configurations */
     public function __construct(
         public string|null $testsuite,
@@ -87,6 +90,8 @@ final readonly class Settings
         private Project $project,
     ) {
         $this->reader = new Reader($project->root);
+
+        $this->shared = new Reader($project->root);
     }
 
     /** The bootstrap a configuration runs: the settings' file, or vendor/autoload.php. */
@@ -272,7 +277,7 @@ final readonly class Settings
         }
 
         if (! is_array($value) || ! array_is_list($value)) {
-            $this->reader->problems[] = sprintf(
+            $this->shared->problems[] = sprintf(
                 '%s must be a list of exclusions, each an object of paths and reason.',
                 $at,
             );
@@ -285,17 +290,22 @@ final readonly class Settings
         foreach (array_keys($value) as $index) {
             $entryAt = sprintf('%s[%d]', $at, $index);
 
-            $entry = $this->reader->object($entryAt, $value[$index], ['paths', 'reason']);
+            $entry = $this->shared->object(
+                $entryAt,
+                $value[$index],
+                ['paths', 'reason'],
+                holds: 'an exclusion holds paths and reason',
+            );
 
             if ($entry === null) {
                 continue;
             }
 
-            foreach ($this->reader->strings($entryAt . '.paths', $entry['paths'] ?? null, 'path', true) as $path) {
-                $excluded = [...$excluded, ...$this->reader->matches($entryAt . '.paths', $path)];
+            foreach ($this->shared->strings($entryAt . '.paths', $entry['paths'] ?? null, 'path', true) as $path) {
+                $excluded = [...$excluded, ...$this->shared->matches($entryAt . '.paths', $path)];
             }
 
-            $this->reader->reason($entryAt, $entry['reason'] ?? null, 'no tool checks the paths', 'exclusion');
+            $this->shared->reason($entryAt, $entry['reason'] ?? null, 'the paths hold no code to check', 'exclusion');
         }
 
         return $excluded;
@@ -360,8 +370,10 @@ final readonly class Settings
 
         $parsed = $settings->parse($project->settings());
 
-        if ($settings->reader->problems !== []) {
-            throw InvalidSettings::of($project->file(), $settings->reader->problems);
+        $problems = [...$settings->reader->problems, ...$settings->shared->problems];
+
+        if ($problems !== []) {
+            throw InvalidSettings::of($project->file(), $problems);
         }
 
         return $parsed;

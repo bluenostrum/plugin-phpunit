@@ -18,6 +18,8 @@ use PHPUnit\Framework\TestCase;
 
 use function implode;
 use function json_encode;
+use function mkdir;
+use function sprintf;
 
 #[CoversClass(Settings::class)]
 #[CoversClass(Reader::class)]
@@ -40,10 +42,20 @@ final class SettingsTest extends TestCase
 
     private const string EXCLUDE = 'extra.bluenostrum.exclude';
 
+    private const string REASON = '.reason must say why the paths hold no code to check: no exclusion goes without'
+        . ' one.';
+
+    private const string WHOLE = ', which is the whole project: name the files or directories in it that hold no'
+        . ' code to check.';
+
+    private const string COVERS = ', which covers all of %s/: name the files or directories inside it that hold no'
+        . ' code to check.';
+
     /**
      * A project with src/, unit, integration and end-to-end tests with their bootstraps, fixture
-     * directories, bin/console, public/index.php and a resources/ directory, whose composer.json
-     * holds the settings and the paths every tool leaves out.
+     * directories and siblings sharing their prefix, bin/console, public/ with a dotfile and a
+     * resources/ directory, whose composer.json holds the settings and the paths every tool leaves
+     * out.
      */
     private function project(TemporaryProject $directory, mixed $settings, mixed $exclude = null): Project
     {
@@ -62,6 +74,9 @@ final class SettingsTest extends TestCase
             'resources/E.php',
             'testsx/F.php',
             'public/index.php',
+            'public/.htaccess',
+            'tests/Unit/FixtureTest.php',
+            'tests/Unit/Fixtures/H.php',
         ];
 
         foreach ($files as $file) {
@@ -345,9 +360,9 @@ final class SettingsTest extends TestCase
             . self::EXCLUDE . "[3].paths must list at least one path.\n- "
             . self::EXCLUDE . "[4].paths must list at least one path.\n- "
             . self::EXCLUDE . "[5].paths must hold paths only.\n- "
-            . self::EXCLUDE . '[6].reason must say why no tool checks the paths: no exclusion goes without one.'
-            . "\n- " . self::EXCLUDE . '[7].reason must say why no tool checks the paths: no exclusion goes without'
-            . " one.\n- " . self::EXCLUDE . '[8].tools is no setting: the settings are paths and reason.',
+            . self::EXCLUDE . '[6]' . self::REASON . "\n- "
+            . self::EXCLUDE . '[7]' . self::REASON . "\n- "
+            . self::EXCLUDE . '[8].tools is no setting: an exclusion holds paths and reason.',
             [
                 'tests/Unit/Fixture',
                 ['tests/Unit/Fixture'],
@@ -361,41 +376,47 @@ final class SettingsTest extends TestCase
             ],
         ];
 
-        yield 'shared exclusions outside the project, the root, or matching nothing' => [
+        yield 'shared exclusions outside the project, the whole project, or matching nothing' => [
             null,
             self::EXCLUDE . '[0].paths holds "/etc/fixtures' . self::OUTSIDE . "\n- "
             . self::EXCLUDE . '[0].paths holds "tests/../..' . self::OUTSIDE . "\n- "
-            . self::EXCLUDE . '[0].paths holds ".", which is the project root: name a path inside it.' . "\n- "
-            . self::EXCLUDE . '[0].paths holds "tests/Missing", which does not exist.' . "\n- "
-            . self::EXCLUDE . '[0].paths holds "tests/*/Missing", which matches nothing.' . "\n- "
+            . self::EXCLUDE . '[0].paths holds "."' . self::WHOLE . "\n- "
+            . self::EXCLUDE . '[0].paths holds "./"' . self::WHOLE . "\n- "
+            . self::EXCLUDE . "[0].paths holds \"tests/Missing\", which matches nothing.\n- "
+            . self::EXCLUDE . "[0].paths holds \"tests/*/Missing\", which matches nothing.\n- "
             . self::EXCLUDE . '[1].paths holds "tests/Unit/*.txt", which matches nothing.',
             [
                 [
-                    'paths' => ['/etc/fixtures', 'tests/../..', '.', 'tests/Missing', 'tests/*/Missing'],
+                    'paths' => ['/etc/fixtures', 'tests/../..', '.', './', 'tests/Missing', 'tests/*/Missing'],
                     'reason' => 'R.',
                 ],
                 ['paths' => ['tests/Unit/Fixture', 'tests/Unit/*.txt'], 'reason' => 'R.'],
             ],
         ];
 
-        yield 'shared exclusions covering a whole layout directory' => [
-            ['level' => 1],
+        yield "shared exclusions covering a whole layout directory, after the settings' problems" => [
+            ['level' => 1, 'source' => 'bin'],
             self::AT . '.level is no setting: the settings are ' . self::KEYS . ".\n- "
-            . self::EXCLUDE . '[0].paths holds "src", which covers the whole src directory: name a path inside it.'
-            . "\n- " . self::EXCLUDE . '[0].paths holds "./tests/", which covers the whole tests directory: name a'
-            . " path inside it.\n- "
-            . self::EXCLUDE . '[0].paths holds "bin", which covers the whole bin directory: name a path inside it.'
-            . "\n- " . self::EXCLUDE . '[0].paths holds "public", which covers the whole public directory: name a'
-            . " path inside it.\n- "
-            . self::EXCLUDE . '[1].paths holds "*", which covers the whole bin directory: name a path inside it.'
-            . "\n- " . self::EXCLUDE . '[1].paths holds "*", which covers the whole public directory: name a path'
-            . " inside it.\n- "
-            . self::EXCLUDE . '[1].paths holds "*", which covers the whole src directory: name a path inside it.'
-            . "\n- " . self::EXCLUDE . '[1].paths holds "*", which covers the whole tests directory: name a path'
-            . ' inside it.',
+            . self::AT . ".source must list at least one path.\n- "
+            . self::EXCLUDE . '[0].paths holds "src"' . sprintf(self::COVERS, 'src') . "\n- "
+            . self::EXCLUDE . '[0].paths holds "./tests/"' . sprintf(self::COVERS, 'tests') . "\n- "
+            . self::EXCLUDE . '[0].paths holds "bin"' . sprintf(self::COVERS, 'bin') . "\n- "
+            . self::EXCLUDE . '[0].paths holds "public"' . sprintf(self::COVERS, 'public') . "\n- "
+            . self::EXCLUDE . '[1].paths holds "*"' . sprintf(self::COVERS, 'bin') . "\n- "
+            . self::EXCLUDE . '[1].paths holds "*"' . sprintf(self::COVERS, 'public') . "\n- "
+            . self::EXCLUDE . '[1].paths holds "*"' . sprintf(self::COVERS, 'src') . "\n- "
+            . self::EXCLUDE . '[1].paths holds "*"' . sprintf(self::COVERS, 'tests') . "\n- "
+            . self::EXCLUDE . '[2].paths holds "src/*"' . sprintf(self::COVERS, 'src') . "\n- "
+            . self::EXCLUDE . '[2].paths holds "src/*.php"' . sprintf(self::COVERS, 'src') . "\n- "
+            . self::EXCLUDE . '[2].paths holds "tests/*"' . sprintf(self::COVERS, 'tests') . "\n- "
+            . self::EXCLUDE . '[2].paths holds "bin/console"' . sprintf(self::COVERS, 'bin'),
             [
                 ['paths' => ['src', './tests/', 'bin', 'public'], 'reason' => 'R.'],
                 ['paths' => ['*'], 'reason' => 'R.'],
+                [
+                    'paths' => ['src/*', 'src/*.php', 'tests/*', 'public/*', 'tests/U*', 'bin/console'],
+                    'reason' => 'R.',
+                ],
             ],
         ];
     }
@@ -499,6 +520,7 @@ final class SettingsTest extends TestCase
                     'unit' => ['directories' => ['tests/Unit'], 'exclude' => ['tests/Unit/Fixture']],
                     'integration' => ['directories' => ['tests/Integration']],
                     'all' => ['directories' => ['tests']],
+                    'fixtures' => ['directories' => ['tests/Unit/Fixtures']],
                 ],
                 'configurations' => [
                     'e2e' => ['testsuites' => ['e2e' => ['directories' => ['tests/E2E']]]],
@@ -523,6 +545,7 @@ final class SettingsTest extends TestCase
                             'tests/Integration/CTest.php',
                         ],
                     ),
+                    'fixtures' => new Suite(['tests/Unit/Fixtures'], null, []),
                 ],
                 [],
                 [],
@@ -543,6 +566,7 @@ final class SettingsTest extends TestCase
             [
                 ['paths' => ['tests/*/Fixture', 'resources/E.php', 'tests/E2E/DTest.php'], 'reason' => 'Fixtures.'],
                 ['paths' => ['tests/Unit/Fixture', './tests/Integration/CTest.php'], 'reason' => 'Generated.'],
+                ['paths' => ['public/*'], 'reason' => 'Served assets; public/.htaccess stays.'],
             ],
         ];
     }
@@ -612,6 +636,9 @@ final class SettingsTest extends TestCase
         foreach (['tests/ATest.php', 'tests/[x]?.php', 'tests/xy.php', 'tests/ab.php'] as $file) {
             $directory->write($root . '/' . $file);
         }
+
+        // An empty public/ is covered by nothing; bin/ and src/ are missing.
+        mkdir($directory->root . '/' . $root . '/public');
 
         $directory->write($root . '/composer.json', (string) json_encode([
             'extra' => [
