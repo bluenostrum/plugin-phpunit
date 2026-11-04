@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-04
+
 ### Added
 
 - `extra.bluenostrum.exclude`, the paths no bluenostrum tool checks, listed once for every tool plugin: a list of entries, each its `paths` (relative to the root, `*` matching within one path segment) and the `reason`. Each matched path a suite's directories hold joins that suite's `<exclude>`, in the main configuration, the default suite over `tests/` and every named configuration, written once when the suite excludes it already; the coverage source does not change. Exclusions of the wrong shape, without a reason, outside the project, matching nothing, being the whole project, or covering all of `bin`, `public`, `src` or `tests` (the directory itself, or every entry directly inside it, dotfiles included) are refused, listed after the problems of `extra.bluenostrum.phpunit`. Excluding `tests/Fixture` leaves `tests/FixtureTest.php` and `tests/Fixtures/` alone.
@@ -21,5 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The package owns PHPUnit: it requires `phpunit/phpunit` at `^13.4.6`, so a repository drops its own requirement.
 - `extra.bluenostrum.plugin` declares the `phpunit` command and the settings key to `bluenostrum/plugin-captainhook`, whose `verify` runs `composer phpunit`.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpunit/compare/1.0.0...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpunit/compare/1.1.0...HEAD
+[1.1.0]: https://github.com/bluenostrum/plugin-phpunit/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/bluenostrum/plugin-phpunit/releases/tag/1.0.0
