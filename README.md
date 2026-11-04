@@ -1,0 +1,130 @@
+# bluenostrum/plugin-phpunit
+
+The `composer phpunit` and `composer coverage` commands: PHPUnit on the configuration every
+bluenostrum repository shares, with the suites, bootstrap and PHP settings a repository needs, and
+nothing that weakens it.
+
+## Installation
+
+```json
+"repositories": [
+    {
+        "name": "plugin-phpunit",
+        "type": "vcs",
+        "url": "https://github.com/bluenostrum/plugin-phpunit"
+    }
+]
+```
+
+```bash
+composer require --dev bluenostrum/plugin-phpunit
+```
+
+The package is a Composer plugin; allow it in `config.allow-plugins`, and delete the repository's
+`phpunit.xml.dist` and its `phpunit` and `coverage` scripts, which the commands replace. Nothing
+else changes: the commands write their files under `var/`, which every bluenostrum repository
+ignores already.
+
+The package owns PHPUnit: it requires `phpunit/phpunit` at `^13.4.6`, so a repository drops its
+own requirement.
+
+```json
+"config": {
+    "allow-plugins": {
+        "bluenostrum/plugin-phpunit": true
+    }
+}
+```
+
+## Usage
+
+```bash
+composer phpunit                          # the suite the settings name, or every suite
+composer phpunit --testsuite=integration  # another declared suite
+composer phpunit --fail-on-skipped        # fail a run that skips a test
+composer phpunit --configuration=e2e      # a named configuration
+composer phpunit --write-configuration    # write the files and run nothing
+composer coverage                         # HTML coverage report under var/coverage
+```
+
+`composer phpunit` writes `var/phpunit.xml` from the shared settings and the project's settings
+in `composer.json`, and a `var/phpunit-<name>.xml` for each named configuration, then runs PHPUnit
+on the main one without coverage, with `XDEBUG_MODE=off`. `--testsuite` and `--configuration`
+only pick among what the settings declare, so no option changes what a configuration holds.
+`--write-configuration` serves a script that runs PHPUnit elsewhere, such as in a Docker
+container (`vendor/bin/phpunit --configuration var/phpunit.xml --testsuite=integration`), and
+`bluenostrum/plugin-infection`, which runs Infection on `var/phpunit.xml`.
+
+`composer coverage` writes the same files and runs PHPUnit on `var/phpunit.xml`, on the suite
+the settings name, with Xdebug in coverage mode and an HTML report under `var/coverage/`.
+
+The root holds no tool file: the written files live under `var/` and are rewritten on every
+run, so do not edit them; point an editor's PHPUnit integration at `var/phpunit.xml`, after one
+run of the command.
+
+The shared settings: strict about output and changes to global state, failing on every
+deprecation, notice and warning, PHPUnit's own included, and on risky tests; random order;
+coverage metadata required on every test; 512M of memory; the cache under `var/phpunit/`; and
+`src/` as the coverage source where it exists. PHPUnit resolves a configuration's paths against
+its own directory, so every project path is written one level up (`../tests`).
+
+## Settings
+
+What a project adds goes under `extra.bluenostrum.phpunit` in `composer.json`:
+
+```json
+"extra": {
+    "bluenostrum": {
+        "phpunit": {
+            "testsuite": "unit",
+            "testsuites": {
+                "unit": {"directories": ["tests/Unit"]},
+                "integration": {"directories": ["tests/Integration"], "suffix": "Test.php"}
+            },
+            "bootstrap": "tests/bootstrap.php",
+            "ini": {"zend.assertions": "1"},
+            "const": {"PHP_CODESNIFFER_CBF": false},
+            "env": {"APP_ENV": "test", "OPERATOR_TOKEN": "test-token"},
+            "source": ["bin"],
+            "configurations": {
+                "e2e": {
+                    "bootstrap": "tests/E2E/bootstrap.php",
+                    "testsuites": {"e2e": {"directories": ["tests/E2E"]}},
+                    "ordered": {"reason": "The scenarios build on each other."},
+                    "coverageMetadata": {"required": false, "reason": "They drive the running stack."},
+                    "excludeGroups": [{"groups": ["known-bug"], "reason": "Tracked in the issues."}]
+                }
+            }
+        }
+    }
+}
+```
+
+| Setting | Holds |
+|---|---|
+| `testsuite` | The declared suite `composer phpunit`, `composer coverage` and `composer infection` run by default; every suite when left out |
+| `testsuites` | The suites, each its `directories`, an optional file `suffix` and the paths inside them to `exclude`; one `default` suite over `tests/` when left out |
+| `bootstrap` | The bootstrap file; `vendor/autoload.php` when left out |
+| `ini` | PHP ini settings and their values, written as `<ini>`; `memory_limit`, `error_reporting` and `display_errors` belong to the shared configuration |
+| `const` | PHP constants and their values (strings, numbers or booleans), written as `<const>` |
+| `env` | Environment variables and their values, written as `<env>`, such as the test credentials an application's tests read |
+| `source` | Paths measured for coverage besides `src` |
+| `configurations` | Named configurations, each written to `var/phpunit-<name>.xml`, for suites outside the verify pipeline: its own `bootstrap`, `testsuites`, `ini`, `const` and `env`, and, each with a reason, `ordered` (the declared order instead of random), `coverageMetadata` (`required: false`) and `excludeGroups` |
+
+The commands refuse, with every problem at once, settings that would weaken the shared
+configuration, and write nothing:
+
+- A suite name that is no name, a suite without directories, a directory that is no directory,
+  or an exclusion outside the suite's directories; a default suite (`testsuite`) the suites do
+  not declare.
+- A path that is absolute, climbs out with `..`, or does not exist; a bootstrap that is no file;
+  a source the coverage measures already.
+- An ini setting the shared configuration owns; a constant or variable name that is no name, or
+  a value of the wrong type.
+- A named configuration whose name is no lower-case name, without suites, or with a relaxation
+  that gives no reason; `ordered`, `coverageMetadata` or `excludeGroups` in the main
+  configuration, which accepts none of them.
+- A field or setting it does not know, so nothing switches a shared strictness setting off.
+
+`extra.bluenostrum.plugin` in this package's `composer.json` declares the `phpunit` command and
+the settings key to `bluenostrum/plugin-captainhook`, whose `verify` runs `composer phpunit`.

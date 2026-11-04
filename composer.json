@@ -1,0 +1,162 @@
+{
+    "name": "bluenostrum/plugin-phpunit",
+    "description": "The composer phpunit and coverage commands, running PHPUnit on the configuration every bluenostrum repository shares",
+    "license": "proprietary",
+    "type": "composer-plugin",
+    "authors": [
+        {
+            "name": "Antonio del Olmo",
+            "email": "adelolmo@bluenostrum.com"
+        }
+    ],
+    "require": {
+        "php": "^8.5.12",
+        "ext-dom": "*",
+        "composer-plugin-api": "^2.6",
+        "phpunit/phpunit": "^13.4.6"
+    },
+    "require-dev": {
+        "bluenostrum/plugin-captainhook": "^2.0",
+        "bluenostrum/plugin-dependency-analyser": "^2.0",
+        "bluenostrum/plugin-infection": "^2.0",
+        "bluenostrum/plugin-phpcs": "^2.0",
+        "bluenostrum/plugin-phpstan": "^2.0",
+        "bluenostrum/plugin-psalm": "^1.0",
+        "bluenostrum/plugin-rector": "^2.0",
+        "composer/composer": "^2.10",
+        "php-parallel-lint/php-parallel-lint": "^1.4",
+        "roave/security-advisories": "dev-latest",
+        "symfony/process": "^8.1"
+    },
+    "repositories": [
+        {
+            "name": "plugin-captainhook",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-captainhook"
+        },
+        {
+            "name": "plugin-dependency-analyser",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-dependency-analyser"
+        },
+        {
+            "name": "plugin-infection",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-infection"
+        },
+        {
+            "name": "plugin-phpcs",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-phpcs"
+        },
+        {
+            "name": "plugin-phpstan",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-phpstan"
+        },
+        {
+            "name": "plugin-psalm",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-psalm"
+        },
+        {
+            "name": "plugin-rector",
+            "type": "vcs",
+            "url": "https://github.com/bluenostrum/plugin-rector"
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "Bluenostrum\\PhpUnit\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Bluenostrum\\PhpUnit\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "bluenostrum/plugin-captainhook": true,
+            "bluenostrum/plugin-dependency-analyser": true,
+            "bluenostrum/plugin-infection": true,
+            "bluenostrum/plugin-phpcs": true,
+            "bluenostrum/plugin-phpstan": true,
+            "bluenostrum/plugin-psalm": true,
+            "bluenostrum/plugin-rector": true,
+            "captainhook/captainhook-phar": true,
+            "captainhook/plugin-composer": true,
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "ergebnis/composer-normalize": true,
+            "infection/extension-installer": true
+        },
+        "sort-packages": true
+    },
+    "extra": {
+        "bluenostrum": {
+            "captainhook": {
+                "verify": [
+                    "composer phpunit"
+                ]
+            },
+            "dependency-analyser": {
+                "ignore": [
+                    {
+                        "errors": [
+                            "dev-dependency-in-prod"
+                        ],
+                        "packages": [
+                            "composer/composer"
+                        ],
+                        "paths": [
+                            "src/Composer"
+                        ],
+                        "reason": "The plugin runs inside Composer, which provides those classes itself; composer-plugin-api is the requirement, and composer/composer serves the analysis and the tests."
+                    },
+                    {
+                        "errors": [
+                            "shadow-dependency"
+                        ],
+                        "packages": [
+                            "symfony/console"
+                        ],
+                        "paths": [
+                            "src/Composer"
+                        ],
+                        "reason": "Composer provides symfony/console to a plugin at run time, as it provides its own classes; requiring it would install a copy beside the one Composer runs."
+                    },
+                    {
+                        "errors": [
+                            "prod-dependency-only-in-dev"
+                        ],
+                        "packages": [
+                            "phpunit/phpunit"
+                        ],
+                        "reason": "The commands run PHPUnit as an executable, so no production code names its classes; the package requires it so a project gets PHPUnit from the package alone."
+                    }
+                ]
+            },
+            "plugin": {
+                "settings": "phpunit",
+                "verify": [
+                    "phpunit"
+                ]
+            }
+        },
+        "captainhook": {
+            "config": "vendor/bluenostrum/plugin-captainhook/captainhook.json",
+            "force-install": true
+        },
+        "class": "Bluenostrum\\PhpUnit\\Composer\\Plugin"
+    },
+    "scripts": {
+        "coverage": [
+            "@putenv XDEBUG_MODE=off",
+            "@php tests/Composer/run.php coverage"
+        ],
+        "phpunit": [
+            "@putenv XDEBUG_MODE=off",
+            "@php tests/Composer/run.php phpunit"
+        ]
+    }
+}
