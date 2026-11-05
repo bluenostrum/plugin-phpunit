@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-11-05
+
 ### Changed
 
 - The package requires `bluenostrum/plugin-composer` and reads the project through it: `composer.json`, the refusal of the settings and the checks every setting shares (lists, lists of strings, reasons, paths outside the project) come from the one copy every tool plugin shares, in place of this package's own `Project`, `InvalidSettings` and the matching checks of `Reader`. Every message stays as it was. The expansion of `extra.bluenostrum.exclude` stays this package's own.
@@ -28,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The package owns PHPUnit: it requires `phpunit/phpunit` at `^13.4.6`, so a repository drops its own requirement.
 - `extra.bluenostrum.plugin` declares the `phpunit` command and the settings key to `bluenostrum/plugin-captainhook`, whose `verify` runs `composer phpunit`.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpunit/compare/1.1.0...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpunit/compare/1.1.1...HEAD
+[1.1.1]: https://github.com/bluenostrum/plugin-phpunit/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/bluenostrum/plugin-phpunit/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/bluenostrum/plugin-phpunit/releases/tag/1.0.0
