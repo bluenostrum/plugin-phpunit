@@ -13,7 +13,7 @@
         "php": "^8.5.12",
         "ext-dom": "*",
         "composer-plugin-api": "^2.6",
-        "bluenostrum/plugin-composer": "^1.0",
+        "bluenostrum/plugin-composer": "^1.1",
         "phpunit/phpunit": "^13.4.6"
     },
     "require-dev": {

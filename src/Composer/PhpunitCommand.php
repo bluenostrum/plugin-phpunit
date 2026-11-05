@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Bluenostrum\PhpUnit\Composer;
 
+use Bluenostrum\Composer\Values;
 use Bluenostrum\PhpUnit\Configuration;
 use Bluenostrum\PhpUnit\Run;
 use Bluenostrum\PhpUnit\Settings;
@@ -20,7 +21,6 @@ use Symfony\Component\Console\Output\OutputInterface;
 use function array_key_exists;
 use function array_keys;
 use function implode;
-use function is_string;
 use function sprintf;
 
 use const PHP_BINARY;
@@ -128,13 +128,7 @@ final class PhpunitCommand extends BaseCommand
 
     private function option(InputInterface $input, string $name): string|null
     {
-        return $this->string($input->getOption($name));
-    }
-
-    /** The value when it is a string; else null. */
-    private function string(mixed $value): string|null
-    {
-        return is_string($value) ? $value : null;
+        return Values::string($input->getOption($name));
     }
 
     /**

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The package requires `bluenostrum/plugin-composer` and reads the project through it: `composer.json`, the refusal of the settings and the checks every setting shares (lists, lists of strings, reasons, paths outside the project) come from the one copy every tool plugin shares, in place of this package's own `Project`, `InvalidSettings` and the matching checks of `Reader`. Every message stays as it was. The expansion of `extra.bluenostrum.exclude` stays this package's own.
+- `Reader` and `composer phpunit` read a string through `bluenostrum/plugin-composer`'s `Values`, which needs `^1.1`, in place of the package's own copies; nothing read changes.
 
 ## [1.1.0] - 2026-11-04
 

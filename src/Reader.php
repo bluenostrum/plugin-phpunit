@@ -6,6 +6,7 @@ namespace Bluenostrum\PhpUnit;
 
 use Bluenostrum\Composer\Problems;
 use Bluenostrum\Composer\Project;
+use Bluenostrum\Composer\Values;
 
 use function addcslashes;
 use function array_all;
@@ -204,7 +205,7 @@ final readonly class Reader
                 continue;
             }
 
-            $string = $this->string($map[$key]);
+            $string = Values::string($map[$key]);
 
             if ($string === null) {
                 $this->problems->add(sprintf('%s.%s must be a string.', $at, $name));
@@ -345,12 +346,6 @@ final readonly class Reader
         }
 
         return $constants;
-    }
-
-    /** The value when it is a string; else null. */
-    private function string(mixed $value): string|null
-    {
-        return is_string($value) ? $value : null;
     }
 
     /** The value when it is a non-blank string; null, with a problem, when it is anything else. */

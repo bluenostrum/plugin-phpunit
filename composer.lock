@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "334bbdbd2c0a72c0b066c4298dec1394",
+    "content-hash": "43bd83e1a04c3f061aad437ee05876f0",
     "packages": [
         {
             "name": "bluenostrum/plugin-composer",
-            "version": "1.0.0",
+            "version": "1.1.0",
             "source": {
                 "type": "git",
                 "url": "git@github.com:bluenostrum/plugin-composer.git",
-                "reference": "100b3cca40a08318f1819b48f5fe8b56582b92d1"
+                "reference": "3a551b3698dd35c315b34a615add68b8b75eccff"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/bluenostrum/plugin-composer/zipball/100b3cca40a08318f1819b48f5fe8b56582b92d1",
-                "reference": "100b3cca40a08318f1819b48f5fe8b56582b92d1",
+                "url": "https://api.github.com/repos/bluenostrum/plugin-composer/zipball/3a551b3698dd35c315b34a615add68b8b75eccff",
+                "reference": "3a551b3698dd35c315b34a615add68b8b75eccff",
                 "shasum": ""
             },
             "require": {
@@ -66,10 +66,10 @@
             ],
             "description": "What every bluenostrum tool plugin shares: the project's composer.json and installed packages, the settings problems, and the paths every tool leaves alone",
             "support": {
-                "source": "https://github.com/bluenostrum/plugin-composer/tree/1.0.0",
+                "source": "https://github.com/bluenostrum/plugin-composer/tree/1.1.0",
                 "issues": "https://github.com/bluenostrum/plugin-composer/issues"
             },
-            "time": "2026-11-04T17:41:22+00:00"
+            "time": "2026-11-05T11:24:16+00:00"
         },
         {
             "name": "myclabs/deep-copy",
