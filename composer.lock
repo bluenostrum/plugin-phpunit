@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1d02653f6a1992bfdb2ee068eb3761a2",
+    "content-hash": "40cb791a34dd14c10ede935e8e2d0588",
     "packages": [
         {
             "name": "bluenostrum/plugin-composer",
@@ -3248,16 +3248,16 @@
         },
         {
             "name": "bluenostrum/plugin-phpstan",
-            "version": "2.4.1",
+            "version": "2.5.0",
             "source": {
                 "type": "git",
                 "url": "git@github.com:bluenostrum/plugin-phpstan.git",
-                "reference": "9a1b65e2c52811699cfd2b9620e88d06081bc503"
+                "reference": "0e5bcf89a30f46dacb5f1c7a4268219139877a00"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/bluenostrum/plugin-phpstan/zipball/9a1b65e2c52811699cfd2b9620e88d06081bc503",
-                "reference": "9a1b65e2c52811699cfd2b9620e88d06081bc503",
+                "url": "https://api.github.com/repos/bluenostrum/plugin-phpstan/zipball/0e5bcf89a30f46dacb5f1c7a4268219139877a00",
+                "reference": "0e5bcf89a30f46dacb5f1c7a4268219139877a00",
                 "shasum": ""
             },
             "require": {
@@ -3287,8 +3287,10 @@
                 "nikic/php-parser": "^5.9",
                 "php-parallel-lint/php-parallel-lint": "^1.4",
                 "phpunit/phpunit": "^13.4.6",
+                "psr/clock": "^1.0",
                 "roave/security-advisories": "dev-latest",
-                "symfony/process": "^8.1"
+                "symfony/process": "^8.1",
+                "webmozart/assert": "^2.5"
             },
             "type": "composer-plugin",
             "extra": {
@@ -3315,18 +3317,11 @@
                                 ],
                                 "packages": [
                                     "doctrine/orm",
-                                    "phpunit/phpunit"
-                                ],
-                                "reason": "The Doctrine mapping and PHPUnit rules match those classes in the analysed code and name them only through ::class, which never autoloads them."
-                            },
-                            {
-                                "errors": [
-                                    "shadow-dependency"
-                                ],
-                                "packages": [
+                                    "phpunit/phpunit",
+                                    "psr/clock",
                                     "webmozart/assert"
                                 ],
-                                "reason": "The Webmozart rules match the class in the analysed code and name it only through ::class, which never autoloads it."
+                                "reason": "The Doctrine mapping, PHPUnit, clock and Webmozart rules match those classes in the analysed code and name them only through ::class, which never autoloads them."
                             }
                         ]
                     },
@@ -3395,10 +3390,10 @@
             ],
             "description": "Custom PHPStan rules for bluenostrum architecture enforcement, with the composer phpstan command",
             "support": {
-                "source": "https://github.com/bluenostrum/plugin-phpstan/tree/2.4.1",
+                "source": "https://github.com/bluenostrum/plugin-phpstan/tree/2.5.0",
                 "issues": "https://github.com/bluenostrum/plugin-phpstan/issues"
             },
-            "time": "2026-11-05T14:41:27+00:00"
+            "time": "2026-11-06T14:45:54+00:00"
         },
         {
             "name": "bluenostrum/plugin-psalm",
