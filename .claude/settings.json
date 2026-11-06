@@ -98,6 +98,6 @@
   },
   "enabledPlugins": {
     "core@bluenostrum": true,
-    "php@bluenostrum": true
+    "dev@bluenostrum": true
   }
 }
