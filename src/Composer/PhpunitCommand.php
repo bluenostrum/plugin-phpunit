@@ -39,6 +39,12 @@ use const PHP_BINARY;
 )]
 final class PhpunitCommand extends BaseCommand
 {
+    /** @param ProcessExecutor|null $executor What runs PHPUnit; Composer's own, writing to the IO, when null. */
+    public function __construct(private readonly ProcessExecutor|null $executor = null)
+    {
+        parent::__construct();
+    }
+
     #[Override]
     protected function configure(): void
     {
@@ -100,7 +106,7 @@ final class PhpunitCommand extends BaseCommand
 
         Platform::putEnv('XDEBUG_MODE', 'off');
 
-        return new ProcessExecutor($this->getIO())->executeTty($command);
+        return ($this->executor ?? new ProcessExecutor($this->getIO()))->executeTty($command);
     }
 
     /** The named configuration, or null, with the error written, when the settings declare none of that name. */

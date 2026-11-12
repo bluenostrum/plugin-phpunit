@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `composer coverage` fails unless the tests execute every statement of the coverage source: after PHPUnit passes, it reads the Clover report it now writes to `var/coverage/clover.xml`, beside the HTML report, and lists each file with the lines left uncovered, as ranges (`- src/A.php: 9, 12-14`). It runs PHPUnit with `--disable-coverage-ignore`, so `@codeCoverageIgnore` annotations exclude nothing.
+- The package declares `coverage` under `ci` to `bluenostrum/plugin-captainhook`, so `composer ci` runs it in every repository that requires the package. A repository below 100% line coverage fails its CI until its tests cover every line.
+
+### Changed
+
+- `composer phpunit` and `composer coverage` take an optional `ProcessExecutor`, so a test runs them in process and reads PHPUnit's output; Composer's own runs PHPUnit otherwise. The package's command tests run in process, since coverage follows no child process, and the package itself is covered to the line.
+- The configurations are built with PHP's `Dom\XMLDocument` in place of `DOMDocument`; the written files do not change.
+- The package requires `ext-libxml`, which reads the Clover report.
+
 ## [1.1.1] - 2026-11-05
 
 ### Changed

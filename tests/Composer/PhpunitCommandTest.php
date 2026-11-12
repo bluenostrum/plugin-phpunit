@@ -8,22 +8,26 @@ use Bluenostrum\PhpUnit\Composer\CoverageCommand;
 use Bluenostrum\PhpUnit\Composer\Phpunit;
 use Bluenostrum\PhpUnit\Composer\PhpunitCommand;
 use Bluenostrum\PhpUnit\Tests\TemporaryProject;
+use Composer\Console\Application;
+use Composer\Factory;
+use Composer\IO\BufferIO;
+use Composer\Util\Platform;
 use PHPUnit\Framework\Assert;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Process\Process;
+use Symfony\Component\Console\Tester\CommandTester;
 
+use function chdir;
 use function dirname;
+use function getcwd;
 use function sprintf;
 use function symlink;
 
-use const PHP_BINARY;
-
 /**
  * Each test lays a project out the way a consumer installs the package, borrowing this
- * repository's vendor/bin and autoloader, and runs the commands from its root through
- * tests/Composer/run.php, as "composer phpunit" and "composer coverage" run them, PHPUnit with them.
+ * repository's vendor/bin and autoloader, and runs the commands in this process from its root, as
+ * "composer phpunit" and "composer coverage" run them, and PHPUnit with them in a child process.
  */
 #[CoversClass(PhpunitCommand::class)]
 #[CoversClass(CoverageCommand::class)]
@@ -53,19 +57,45 @@ final class PhpunitCommandTest extends TestCase
         ],
     ];
 
-    /** @param list<string> $arguments */
-    private function command(TemporaryProject $project, string $command, array $arguments = []): Process
-    {
-        $process = new Process(
-            [PHP_BINARY, __DIR__ . '/run.php', $command, '--no-ansi', ...$arguments],
-            $project->root,
-            ['COMPOSER' => false, 'COMPOSER_ROOT_VERSION' => '1.0.0', 'XDEBUG_MODE' => 'off'],
-            timeout: null,
-        );
+    /**
+     * Runs the command from the project's root in this process, as Composer would with the plugin
+     * installed, PHPUnit's output captured, and XDEBUG_MODE restored after it.
+     *
+     * @param array<string, string|true> $options
+     */
+    private function command(
+        TemporaryProject $project,
+        string $name,
+        array $options = [],
+        bool $runsPhpunit = true,
+    ): Ran {
+        $executor = new CapturingExecutor($runsPhpunit);
 
-        $process->run();
+        $command = $name === 'coverage' ? new CoverageCommand($executor) : new PhpunitCommand($executor);
 
-        return $process;
+        $io = new BufferIO();
+
+        $command->setApplication(new Application());
+
+        $command->setIO($io);
+
+        $command->setComposer(Factory::create($io, $project->root . '/composer.json', true, true));
+
+        $directory = getcwd();
+
+        $mode = Platform::getEnv('XDEBUG_MODE');
+
+        chdir($project->root);
+
+        try {
+            $status = new CommandTester($command)->execute($options);
+        } finally {
+            chdir($directory === false ? '/' : $directory);
+
+            $mode === false ? Platform::clearEnv('XDEBUG_MODE') : Platform::putEnv('XDEBUG_MODE', $mode);
+        }
+
+        return new Ran($status, $executor->output, $io->getOutput());
     }
 
     /**
@@ -124,35 +154,93 @@ final class PhpunitCommandTest extends TestCase
         return sprintf(self::TEST, $namespace, $class, $body);
     }
 
+    #[TestDox('coverage fails listing the lines no test executes, coverage-ignore annotations disregarded')]
+    public function testCoverageFailsOnUncoveredLines(): void
+    {
+        $project = $this->project();
+
+        $project->write(
+            'src/A.php',
+            "<?php\n\nnamespace Acme;\n\nfinal class A\n{\n    public function one(): int\n    {\n"
+            . "        return 1;\n    }\n\n    /** @codeCoverageIgnore */\n    public function two(): int\n    {\n"
+            . "        return 2;\n    }\n}\n",
+        );
+
+        $ran = $this->command($project, 'coverage');
+
+        Assert::assertSame(1, $ran->status, $ran->phpunit);
+
+        Assert::assertStringContainsString('OK (1 test, 1 assertion)', $ran->phpunit);
+
+        Assert::assertSame(
+            "The tests leave lines of the coverage source uncovered (report under var/coverage):\n"
+            . "- src/A.php: 9, 15\n",
+            $ran->messages,
+        );
+    }
+
     #[TestDox('coverage refuses weakened settings, and fails naming the missing executable')]
     public function testCoverageRefusesWhatPhpunitRefuses(): void
     {
         $refused = $this->command($this->project(['ini' => ['memory_limit' => '-1']]), 'coverage');
 
-        Assert::assertSame(2, $refused->getExitCode());
+        Assert::assertSame(2, $refused->status);
 
-        $missing = $this->command($this->project(phpunitInstalled: false), 'coverage');
+        $project = $this->project(phpunitInstalled: false);
 
-        Assert::assertSame(1, $missing->getExitCode());
+        $missing = $this->command($project, 'coverage');
 
-        Assert::assertStringContainsString(
-            'vendor/bin/phpunit is missing: run composer install.',
-            $missing->getErrorOutput(),
+        Assert::assertSame(1, $missing->status);
+
+        Assert::assertSame(
+            $project->root . "/vendor/bin/phpunit is missing: run composer install.\n",
+            $missing->messages,
         );
     }
 
-    #[TestDox('coverage runs the configured suite with an HTML report under var/coverage')]
+    #[TestDox('coverage checks nothing when the tests fail')]
+    public function testCoverageReportsFailingTests(): void
+    {
+        $ran = $this->command($this->project(['testsuite' => 'integration'] + self::SETTINGS), 'coverage');
+
+        Assert::assertSame(1, $ran->status, $ran->phpunit);
+
+        Assert::assertStringContainsString('FAILURES!', $ran->phpunit);
+
+        Assert::assertSame('', $ran->messages);
+    }
+
+    #[TestDox('coverage fails naming the missing report when PHPUnit passes without writing it')]
+    public function testCoverageRequiresTheReport(): void
+    {
+        $project = $this->project();
+
+        $ran = $this->command($project, 'coverage', runsPhpunit: false);
+
+        Assert::assertSame(1, $ran->status);
+
+        Assert::assertSame(
+            $project->root . "/var/coverage/clover.xml is missing: PHPUnit wrote no Clover report.\n",
+            $ran->messages,
+        );
+    }
+
+    #[TestDox('coverage runs the configured suite with HTML and Clover reports under var/coverage')]
     public function testCoverageWritesTheReport(): void
     {
         $project = $this->project();
 
-        $process = $this->command($project, 'coverage');
+        $ran = $this->command($project, 'coverage');
 
-        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+        Assert::assertSame(0, $ran->status, $ran->phpunit . $ran->messages);
 
-        Assert::assertStringContainsString('OK (1 test, 1 assertion)', $process->getOutput());
+        Assert::assertStringContainsString('OK (1 test, 1 assertion)', $ran->phpunit);
+
+        Assert::assertSame("The tests cover every line of the coverage source.\n", $ran->messages);
 
         Assert::assertFileExists($project->root . '/var/coverage/index.html');
+
+        Assert::assertFileExists($project->root . '/var/coverage/clover.xml');
     }
 
     #[TestDox('--fail-on-skipped fails a run that skips a test')]
@@ -160,13 +248,13 @@ final class PhpunitCommandTest extends TestCase
     {
         $project = $this->project();
 
-        $skipping = $this->command($project, 'phpunit', ['--testsuite=skipped']);
+        $skipping = $this->command($project, 'phpunit', ['--testsuite' => 'skipped']);
 
-        Assert::assertSame(0, $skipping->getExitCode(), $skipping->getOutput() . $skipping->getErrorOutput());
+        Assert::assertSame(0, $skipping->status, $skipping->phpunit . $skipping->messages);
 
-        $failing = $this->command($project, 'phpunit', ['--testsuite=skipped', '--fail-on-skipped']);
+        $failing = $this->command($project, 'phpunit', ['--testsuite' => 'skipped', '--fail-on-skipped' => true]);
 
-        Assert::assertSame(1, $failing->getExitCode(), $failing->getOutput());
+        Assert::assertSame(1, $failing->status, $failing->phpunit);
     }
 
     #[TestDox('leaves a shared exclusion out of the run, but not the siblings sharing its prefix')]
@@ -192,11 +280,11 @@ final class PhpunitCommandTest extends TestCase
             $this->test('Unit\\Fixtures', 'Other', 'self::assertTrue(true);'),
         );
 
-        $process = $this->command($project, 'phpunit');
+        $ran = $this->command($project, 'phpunit');
 
-        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+        Assert::assertSame(0, $ran->status, $ran->phpunit . $ran->messages);
 
-        Assert::assertStringContainsString('OK (3 tests, 3 assertions)', $process->getOutput());
+        Assert::assertStringContainsString('OK (3 tests, 3 assertions)', $ran->phpunit);
     }
 
     #[TestDox('--configuration and --testsuite must name what the settings declare')]
@@ -204,42 +292,42 @@ final class PhpunitCommandTest extends TestCase
     {
         $project = $this->project();
 
-        $suite = $this->command($project, 'phpunit', ['--testsuite=missing']);
+        $suite = $this->command($project, 'phpunit', ['--testsuite' => 'missing']);
 
-        Assert::assertSame(2, $suite->getExitCode());
+        Assert::assertSame(2, $suite->status);
 
         Assert::assertSame(
             "--testsuite names \"missing\", which is no test suite: the suites are unit, integration, skipped.\n",
-            $suite->getErrorOutput(),
+            $suite->messages,
         );
 
-        $configuration = $this->command($project, 'phpunit', ['--configuration=smoke']);
+        $configuration = $this->command($project, 'phpunit', ['--configuration' => 'smoke']);
 
-        Assert::assertSame(2, $configuration->getExitCode());
+        Assert::assertSame(2, $configuration->status);
 
         Assert::assertSame(
             "--configuration names \"smoke\", which is no configuration: the configurations are e2e.\n",
-            $configuration->getErrorOutput(),
+            $configuration->messages,
         );
 
-        $inNamed = $this->command($project, 'phpunit', ['--configuration=e2e', '--testsuite=unit']);
+        $inNamed = $this->command($project, 'phpunit', ['--configuration' => 'e2e', '--testsuite' => 'unit']);
 
-        Assert::assertSame(2, $inNamed->getExitCode());
+        Assert::assertSame(2, $inNamed->status);
 
         Assert::assertSame(
             "--testsuite names \"unit\", which is no test suite: the suites are e2e.\n",
-            $inNamed->getErrorOutput(),
+            $inNamed->messages,
         );
 
         $bare = $this->project(['testsuites' => self::SETTINGS['testsuites']]);
 
-        $none = $this->command($bare, 'phpunit', ['--configuration=e2e']);
+        $none = $this->command($bare, 'phpunit', ['--configuration' => 'e2e']);
 
-        Assert::assertSame(2, $none->getExitCode());
+        Assert::assertSame(2, $none->status);
 
         Assert::assertSame(
             "--configuration names \"e2e\", but extra.bluenostrum.phpunit.configurations declares none.\n",
-            $none->getErrorOutput(),
+            $none->messages,
         );
     }
 
@@ -248,15 +336,15 @@ final class PhpunitCommandTest extends TestCase
     {
         $project = $this->project(['ini' => ['memory_limit' => '-1']]);
 
-        $process = $this->command($project, 'phpunit');
+        $ran = $this->command($project, 'phpunit');
 
-        Assert::assertSame(2, $process->getExitCode());
+        Assert::assertSame(2, $ran->status);
 
         Assert::assertSame(
             $project->root . "/composer.json weakens the PHPUnit configuration:\n"
             . '- extra.bluenostrum.phpunit.ini holds memory_limit, which no project sets: the shared configuration'
             . " sets it to 512M.\n",
-            $process->getErrorOutput(),
+            $ran->messages,
         );
 
         Assert::assertFileDoesNotExist($project->root . '/var/phpunit.xml');
@@ -267,13 +355,13 @@ final class PhpunitCommandTest extends TestCase
     {
         $project = $this->project(phpunitInstalled: false);
 
-        $process = $this->command($project, 'phpunit');
+        $ran = $this->command($project, 'phpunit');
 
-        Assert::assertSame(1, $process->getExitCode());
+        Assert::assertSame(1, $ran->status);
 
         Assert::assertStringContainsString(
             'vendor/bin/phpunit is missing: run composer install.',
-            $process->getErrorOutput(),
+            $ran->messages,
         );
 
         Assert::assertFileExists($project->root . '/var/phpunit.xml');
@@ -282,13 +370,13 @@ final class PhpunitCommandTest extends TestCase
     #[TestDox('runs a named configuration, where the default suite does not apply')]
     public function testRunsANamedConfiguration(): void
     {
-        $process = $this->command($this->project(), 'phpunit', ['--configuration=e2e']);
+        $ran = $this->command($this->project(), 'phpunit', ['--configuration' => 'e2e']);
 
-        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+        Assert::assertSame(0, $ran->status, $ran->phpunit . $ran->messages);
 
-        Assert::assertStringContainsString('phpunit-e2e.xml', $process->getOutput());
+        Assert::assertStringContainsString('phpunit-e2e.xml', $ran->phpunit);
 
-        Assert::assertStringContainsString('OK (1 test, 1 assertion)', $process->getOutput());
+        Assert::assertStringContainsString('OK (1 test, 1 assertion)', $ran->phpunit);
     }
 
     #[TestDox('runs every suite when the settings name none')]
@@ -296,11 +384,11 @@ final class PhpunitCommandTest extends TestCase
     {
         $project = $this->project(['testsuites' => ['unit' => ['directories' => ['tests/Unit', 'tests/Skipped']]]]);
 
-        $process = $this->command($project, 'phpunit');
+        $ran = $this->command($project, 'phpunit');
 
-        Assert::assertSame(0, $process->getExitCode(), $process->getOutput() . $process->getErrorOutput());
+        Assert::assertSame(0, $ran->status, $ran->phpunit . $ran->messages);
 
-        Assert::assertStringContainsString('Tests: 2', $process->getOutput());
+        Assert::assertStringContainsString('Tests: 2', $ran->phpunit);
     }
 
     #[TestDox('runs the suite the settings name, or the one --testsuite picks')]
@@ -310,19 +398,19 @@ final class PhpunitCommandTest extends TestCase
 
         $unit = $this->command($project, 'phpunit');
 
-        Assert::assertSame(0, $unit->getExitCode(), $unit->getOutput() . $unit->getErrorOutput());
+        Assert::assertSame(0, $unit->status, $unit->phpunit . $unit->messages);
 
-        Assert::assertStringContainsString('OK (1 test, 1 assertion)', $unit->getOutput());
+        Assert::assertStringContainsString('OK (1 test, 1 assertion)', $unit->phpunit);
 
         Assert::assertFileExists($project->root . '/var/phpunit.xml');
 
         Assert::assertFileExists($project->root . '/var/phpunit-e2e.xml');
 
-        $integration = $this->command($project, 'phpunit', ['--testsuite=integration']);
+        $integration = $this->command($project, 'phpunit', ['--testsuite' => 'integration']);
 
-        Assert::assertSame(1, $integration->getExitCode(), $integration->getOutput());
+        Assert::assertSame(1, $integration->status, $integration->phpunit);
 
-        Assert::assertStringContainsString('FAILURES!', $integration->getOutput());
+        Assert::assertStringContainsString('FAILURES!', $integration->phpunit);
     }
 
     #[TestDox('--write-configuration writes the files and runs nothing')]
@@ -330,11 +418,11 @@ final class PhpunitCommandTest extends TestCase
     {
         $project = $this->project();
 
-        $process = $this->command($project, 'phpunit', ['--write-configuration']);
+        $ran = $this->command($project, 'phpunit', ['--write-configuration' => true]);
 
-        Assert::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        Assert::assertSame(0, $ran->status, $ran->messages);
 
-        Assert::assertSame('', $process->getOutput());
+        Assert::assertSame('', $ran->phpunit);
 
         Assert::assertFileExists($project->root . '/var/phpunit.xml');
 

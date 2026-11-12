@@ -46,7 +46,7 @@ composer phpunit --testsuite=integration  # another declared suite
 composer phpunit --fail-on-skipped        # fail a run that skips a test
 composer phpunit --configuration=e2e      # a named configuration
 composer phpunit --write-configuration    # write the files and run nothing
-composer coverage                         # HTML coverage report under var/coverage
+composer coverage                         # fail unless the tests cover every line; reports under var/coverage
 ```
 
 `composer phpunit` writes `var/phpunit.xml` from the shared settings and the project's settings
@@ -58,7 +58,27 @@ container (`vendor/bin/phpunit --configuration var/phpunit.xml --testsuite=integ
 `bluenostrum/plugin-infection`, which runs Infection on `var/phpunit.xml`.
 
 `composer coverage` writes the same files and runs PHPUnit on `var/phpunit.xml`, on the suite
-the settings name, with Xdebug in coverage mode and an HTML report under `var/coverage/`.
+the settings name, with Xdebug in coverage mode, HTML and Clover reports under `var/coverage/`, and
+the code's `@codeCoverageIgnore` annotations disregarded (`--disable-coverage-ignore`). It then
+fails unless the tests execute every statement of the coverage source, listing each file with the
+lines they leave uncovered:
+
+```
+The tests leave lines of the coverage source uncovered (report under var/coverage):
+- src/Composer/Plugin.php: 31, 40-42
+```
+
+A test only covers what its `#[CoversClass]` and `#[CoversFunction]` attributes name, since
+coverage metadata is required, so a line counts as covered only when a test written for its class
+executes it. The package declares `coverage` to `bluenostrum/plugin-captainhook`, so `composer ci`
+runs it in every repository that requires the package; `composer verify` does not, since coverage
+needs Xdebug and is slow. Named configurations never run under coverage.
+
+Coverage follows no child process: a test running a command through `proc_open` or Symfony
+Process covers nothing the child executes. Test a Composer command in process instead, with
+Symfony's `CommandTester`, the command's IO and Composer set (`setIO()`, `setComposer()` with
+`Factory::create()` on the project's `composer.json`) and Composer's `Application` attached; where
+it runs a tool through `ProcessExecutor::executeTty()`, inject an executor that captures the output.
 
 The root holds no tool file: the written files live under `var/` and are rewritten on every
 run, so do not edit them; point an editor's PHPUnit integration at `var/phpunit.xml`, after one

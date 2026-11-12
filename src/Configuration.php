@@ -6,8 +6,8 @@ namespace Bluenostrum\PhpUnit;
 
 use Bluenostrum\Composer\InvalidSettings;
 use Bluenostrum\Composer\Project;
-use DOMDocument;
-use DOMElement;
+use Dom\Element;
+use Dom\XMLDocument;
 use RuntimeException;
 
 use function dirname;
@@ -71,16 +71,12 @@ final readonly class Configuration
 
     /** @param array<string, string> $attributes */
     private static function element(
-        DOMDocument $document,
+        XMLDocument $document,
         string $name,
         array $attributes = [],
         string|null $text = null,
-    ): DOMElement {
+    ): Element {
         $element = $document->createElement($name);
-
-        if ($element === false) {
-            throw new RuntimeException(sprintf('Could not create the <%s> element.', $name));
-        }
 
         foreach ($attributes as $attribute => $value) {
             $element->setAttribute($attribute, $value);
@@ -104,15 +100,11 @@ final readonly class Configuration
      */
     public static function for(Project $project, Run $run, string $cache): string
     {
-        $document = new DOMDocument('1.0', 'UTF-8');
+        $document = XMLDocument::createEmpty();
 
         $document->formatOutput = true;
 
-        $document->appendChild($document->createComment(self::HEADER));
-
         $phpunit = self::root($document, $run, $cache);
-
-        $document->appendChild($phpunit);
 
         $phpunit->appendChild(self::php($document, $run));
 
@@ -120,7 +112,7 @@ final readonly class Configuration
 
         $source = self::source($document, $project, $run);
 
-        if ($source instanceof DOMElement) {
+        if ($source instanceof Element) {
             $phpunit->appendChild($source);
         }
 
@@ -138,11 +130,15 @@ final readonly class Configuration
             $phpunit->appendChild($groups);
         }
 
-        return (string) $document->saveXML();
+        return sprintf(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!--%s-->\n%s\n",
+            self::HEADER,
+            $document->saveXml($phpunit),
+        );
     }
 
     /** <php>: the shared memory limit, then the settings' ini settings, constants and variables. */
-    private static function php(DOMDocument $document, Run $run): DOMElement
+    private static function php(XMLDocument $document, Run $run): Element
     {
         $php = self::element($document, 'php');
 
@@ -166,7 +162,7 @@ final readonly class Configuration
     }
 
     /** <phpunit> with the shared settings, the bootstrap and the cache, in the order PHPUnit lists them. */
-    private static function root(DOMDocument $document, Run $run, string $cache): DOMElement
+    private static function root(XMLDocument $document, Run $run, string $cache): Element
     {
         $phpunit = self::element($document, 'phpunit');
 
@@ -193,7 +189,7 @@ final readonly class Configuration
     }
 
     /** <source>: src/ where it exists and the settings' paths; null when there is nothing to measure. */
-    private static function source(DOMDocument $document, Project $project, Run $run): DOMElement|null
+    private static function source(XMLDocument $document, Project $project, Run $run): Element|null
     {
         $paths = is_dir($project->root . '/src') ? ['src', ...$run->source] : $run->source;
 
@@ -217,7 +213,7 @@ final readonly class Configuration
     }
 
     /** <testsuites>: each suite's directories, with their suffix, and the paths it leaves out. */
-    private static function suites(DOMDocument $document, Run $run): DOMElement
+    private static function suites(XMLDocument $document, Run $run): Element
     {
         $testsuites = self::element($document, 'testsuites');
 
