@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-12
+
 ### Added
 
 - `composer coverage` fails unless the tests execute every statement of the coverage source: after PHPUnit passes, it reads the Clover report it now writes to `var/coverage/clover.xml`, beside the HTML report, and lists each file with the lines left uncovered, as ranges (`- src/A.php: 9, 12-14`). It runs PHPUnit with `--disable-coverage-ignore`, so `@codeCoverageIgnore` annotations exclude nothing.
@@ -41,7 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The package owns PHPUnit: it requires `phpunit/phpunit` at `^13.4.6`, so a repository drops its own requirement.
 - `extra.bluenostrum.plugin` declares the `phpunit` command and the settings key to `bluenostrum/plugin-captainhook`, whose `verify` runs `composer phpunit`.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpunit/compare/1.1.1...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpunit/compare/1.2.0...HEAD
+[1.2.0]: https://github.com/bluenostrum/plugin-phpunit/compare/1.1.1...1.2.0
 [1.1.1]: https://github.com/bluenostrum/plugin-phpunit/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/bluenostrum/plugin-phpunit/compare/1.0.0...1.1.0
 [1.0.0]: https://github.com/bluenostrum/plugin-phpunit/releases/tag/1.0.0
