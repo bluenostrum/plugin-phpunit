@@ -128,19 +128,8 @@ final readonly class Reader
     {
         $relative = Project::relative($path);
 
-        if ($relative === null) {
-            $this->problems->outside($at, $path);
-
-            return [];
-        }
-
-        if ($relative === '') {
-            $this->problems->add(sprintf(
-                '%s holds "%s", which is the whole project: name the files or directories in it that hold no code to'
-                . ' check.',
-                $at,
-                $path,
-            ));
+        if ($relative === null || $relative === '') {
+            $this->refuseOutsideOrWhole($at, $path, $relative);
 
             return [];
         }
@@ -173,14 +162,10 @@ final readonly class Reader
         return $matches;
     }
 
-    /** @param list<string> $fields */
+    /** @param non-empty-list<string> $fields */
     private function named(array $fields): string
     {
         $last = array_pop($fields);
-
-        if ($last === null) {
-            return '';
-        }
 
         return $fields === [] ? $last : implode(', ', $fields) . ' and ' . $last;
     }
@@ -224,7 +209,7 @@ final readonly class Reader
      * object. Null when the value is left out and $required is false, without a problem. An unknown
      * field's problem ends with $holds, what the object holds, or else names the settings.
      *
-     * @param list<string> $fields
+     * @param non-empty-list<string> $fields
      *
      * @return array<mixed>|null
      */
@@ -306,6 +291,23 @@ final readonly class Reader
         }
 
         return $paths;
+    }
+
+    /** The problem of a path outside the project ($relative null) or naming the whole of it. */
+    private function refuseOutsideOrWhole(string $at, string $path, string|null $relative): void
+    {
+        if ($relative === null) {
+            $this->problems->outside($at, $path);
+
+            return;
+        }
+
+        $this->problems->add(sprintf(
+            '%s holds "%s", which is the whole project: name the files or directories in it that hold no code to'
+            . ' check.',
+            $at,
+            $path,
+        ));
     }
 
     /** The value when it is a string, a number or a boolean; else null. */
