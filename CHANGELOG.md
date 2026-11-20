@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Requires PHP 8.6 (`^8.6`), up from 8.5.12; CI runs on 8.6.
+
 ## [1.2.0] - 2026-11-12
 
 ### Added
