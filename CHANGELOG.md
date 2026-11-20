@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-20
+
 ### Changed
 
 - Requires PHP 8.6 (`^8.6`), up from 8.5.12; CI runs on 8.6.
@@ -47,7 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The package owns PHPUnit: it requires `phpunit/phpunit` at `^13.4.6`, so a repository drops its own requirement.
 - `extra.bluenostrum.plugin` declares the `phpunit` command and the settings key to `bluenostrum/plugin-captainhook`, whose `verify` runs `composer phpunit`.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpunit/compare/1.2.0...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpunit/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/bluenostrum/plugin-phpunit/compare/1.2.0...1.3.0
 [1.2.0]: https://github.com/bluenostrum/plugin-phpunit/compare/1.1.1...1.2.0
 [1.1.1]: https://github.com/bluenostrum/plugin-phpunit/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/bluenostrum/plugin-phpunit/compare/1.0.0...1.1.0
