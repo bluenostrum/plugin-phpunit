@@ -24,7 +24,7 @@
         "bluenostrum/plugin-phpcs": "^2.2.0",
         "bluenostrum/plugin-phpstan": "^2.6.0",
         "bluenostrum/plugin-psalm": "^1.3.0",
-        "bluenostrum/plugin-rector": "^2.3.0",
+        "bluenostrum/plugin-rector": "^2.3.1",
         "composer/composer": "^2.11.2",
         "php-parallel-lint/php-parallel-lint": "^1.4",
         "roave/security-advisories": "dev-latest",
