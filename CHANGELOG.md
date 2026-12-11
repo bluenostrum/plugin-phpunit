@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-11
+
+### Changed
+
+- Requires `bluenostrum/plugin-composer` at `^1.2.0`, up from `^1.1.0`. The `phpunit/phpunit` constraint stays `^13.4.6`; the package is tested against 13.5.2. Nothing the commands write or run changes.
+- The development requirements move to the bluenostrum plugins' PHP 8.6 releases (`bluenostrum/plugin-captainhook` `^2.4.0`, `plugin-dependency-analyser` `^2.3.0`, `plugin-infection` `^2.1.0`, `plugin-phpcs` `^2.2.0`, `plugin-phpstan` `^2.6.0`, `plugin-rector` `^2.3.1`) and `symfony/console` `^8.2.1`.
+- CI runs on `actions/checkout` v7 and `actions/cache` v6.
+
+### Security
+
+- The development requirement `composer/composer` is raised to `^2.11.4`, which fixes GHSA-9hpw-685q-356f and GHSA-374h-4mh9-7rpm.
+
 ## [1.3.0] - 2026-11-20
 
 ### Changed
@@ -49,7 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The package owns PHPUnit: it requires `phpunit/phpunit` at `^13.4.6`, so a repository drops its own requirement.
 - `extra.bluenostrum.plugin` declares the `phpunit` command and the settings key to `bluenostrum/plugin-captainhook`, whose `verify` runs `composer phpunit`.
 
-[Unreleased]: https://github.com/bluenostrum/plugin-phpunit/compare/1.3.0...HEAD
+[Unreleased]: https://github.com/bluenostrum/plugin-phpunit/compare/1.3.1...HEAD
+[1.3.1]: https://github.com/bluenostrum/plugin-phpunit/compare/1.3.0...1.3.1
 [1.3.0]: https://github.com/bluenostrum/plugin-phpunit/compare/1.2.0...1.3.0
 [1.2.0]: https://github.com/bluenostrum/plugin-phpunit/compare/1.1.1...1.2.0
 [1.1.1]: https://github.com/bluenostrum/plugin-phpunit/compare/1.1.0...1.1.1
