@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Requires `bluenostrum/plugin-composer` `^2.0.0`, and the repository develops against the other bluenostrum plugins' public releases. `main` is aliased as `2.x-dev`, so the repository's own `bluenostrum/plugin-infection`, which requires plugin-phpunit `^2.0`, resolves.
+
 ## [2.0.0] - 2026-12-17
 
 ### Added
