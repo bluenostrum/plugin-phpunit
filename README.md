@@ -1,22 +1,25 @@
 # bluenostrum/plugin-phpunit
 
-The `composer phpunit` and `composer coverage` commands: PHPUnit on the configuration every
-bluenostrum repository shares, with the suites, bootstrap and PHP settings a repository needs, and
+The `composer phpunit` and `composer coverage` commands: PHPUnit on a strict shared
+configuration, with the suites, bootstrap and PHP settings a repository needs, and
 nothing that weakens it.
 
+## Before you adopt it
+
+The package is published under the MIT licence. It is opinionated by design:
+
+- It owns the whole configuration. A project declares its suites, bootstrap, PHP settings and
+  named configurations under `extra.bluenostrum.phpunit` in `composer.json`, but no setting
+  weakens the shared ones: every deprecation, notice and warning fails the run, tests run in random
+  order, every test needs coverage metadata (`#[CoversClass]`), and `composer coverage` fails
+  below 100% line coverage.
+- It owns PHPUnit: PHPUnit 13 comes with it.
+- It works on its own: require it and run `composer phpunit`. With
+  `bluenostrum/plugin-captainhook`, it also runs in the shared `composer verify` and `composer ci`
+  pipelines and git hooks.
+- It needs PHP 8.6 and Composer 2.6 or later.
+
 ## Installation
-
-The package is private; it is served by the bluenostrum Composer registry, which needs read access
-to the bluenostrum repositories on GitHub:
-
-```json
-"repositories": [
-    {
-        "type": "composer",
-        "url": "https://bluenostrum.com/packages"
-    }
-]
-```
 
 ```bash
 composer require --dev bluenostrum/plugin-phpunit
@@ -24,8 +27,7 @@ composer require --dev bluenostrum/plugin-phpunit
 
 The package is a Composer plugin; allow it in `config.allow-plugins`, through the `bluenostrum/plugin-*` pattern that covers every bluenostrum plugin, and delete the repository's
 `phpunit.xml.dist` and its `phpunit` and `coverage` scripts, which the commands replace. Nothing
-else changes: the commands write their files under `var/`, which every bluenostrum repository
-ignores already.
+else changes: the commands write their files under `var/`, which the project keeps out of git.
 
 The package owns PHPUnit: it requires `phpunit/phpunit` at `^13.4.6`, so a repository drops its
 own requirement.

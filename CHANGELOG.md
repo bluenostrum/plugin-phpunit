@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Released under the MIT licence; it was proprietary.
+
 ## [1.3.1] - 2026-12-11
 
 ### Changed

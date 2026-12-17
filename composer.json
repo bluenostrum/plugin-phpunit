@@ -1,7 +1,7 @@
 {
     "name": "bluenostrum/plugin-phpunit",
     "description": "The composer phpunit and coverage commands, running PHPUnit on the configuration every bluenostrum repository shares",
-    "license": "proprietary",
+    "license": "MIT",
     "type": "composer-plugin",
     "authors": [
         {
