@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The package metadata names its homepage, issue tracker, source and security policy, and keywords for Packagist search.
+
 ### Changed
 
 - Released publicly on Packagist under the MIT licence; it was proprietary.

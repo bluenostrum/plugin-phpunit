@@ -1,14 +1,27 @@
 {
     "name": "bluenostrum/plugin-phpunit",
-    "description": "The composer phpunit and coverage commands, running PHPUnit on the configuration every bluenostrum repository shares",
+    "description": "A strict PHPUnit configuration written from composer.json, and the composer phpunit and coverage commands running it",
     "license": "MIT",
     "type": "composer-plugin",
+    "keywords": [
+        "phpunit",
+        "testing",
+        "code-coverage",
+        "code-quality",
+        "composer-plugin"
+    ],
     "authors": [
         {
             "name": "Antonio del Olmo",
             "email": "adelolmo@bluenostrum.com"
         }
     ],
+    "homepage": "https://github.com/bluenostrum/plugin-phpunit",
+    "support": {
+        "issues": "https://github.com/bluenostrum/plugin-phpunit/issues",
+        "source": "https://github.com/bluenostrum/plugin-phpunit",
+        "security": "https://github.com/bluenostrum/plugin-phpunit/security/policy"
+    },
     "require": {
         "php": "^8.6",
         "ext-dom": "*",
