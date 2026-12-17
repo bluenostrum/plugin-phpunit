@@ -72,9 +72,7 @@ The tests leave lines of the coverage source uncovered (report under var/coverag
 
 A test only covers what its `#[CoversClass]` and `#[CoversFunction]` attributes name, since
 coverage metadata is required, so a line counts as covered only when a test written for its class
-executes it. The package declares `coverage` to `bluenostrum/plugin-captainhook`, so `composer ci`
-runs it in every repository that requires the package; `composer verify` does not, since coverage
-needs Xdebug and is slow. Named configurations never run under coverage.
+executes it. Named configurations never run under coverage.
 
 Coverage follows no child process: a test running a command through `proc_open` or Symfony
 Process covers nothing the child executes. Test a Composer command in process instead, with
@@ -135,31 +133,6 @@ What a project adds goes under `extra.bluenostrum.phpunit` in `composer.json`:
 | `source` | Paths measured for coverage besides `src` |
 | `configurations` | Named configurations, each written to `var/phpunit-<name>.xml`, for suites outside the verify pipeline: its own `bootstrap`, `testsuites`, `ini`, `const` and `env`, and, each with a reason, `ordered` (the declared order instead of random), `coverageMetadata` (`required: false`) and `excludeGroups` |
 
-### Paths no tool checks
-
-A path that is no code to check, such as fixtures, generated files or a test project, is listed
-once under `extra.bluenostrum.exclude`, which every bluenostrum tool plugin reads, each entry its
-`paths` and the `reason`:
-
-```json
-"extra": {
-    "bluenostrum": {
-        "exclude": [
-            {"paths": ["tests/*/Fixture", "tests/Generated.php"], "reason": "Fixtures the tests load, not tests."}
-        ]
-    }
-}
-```
-
-A path is relative to the root; `*` is the only wildcard and matches any characters within one
-path segment. A path may not cover a whole `bin`, `public`, `src` or `tests`: match the directory
-itself, or every file and directory directly inside it, dotfiles included, so `src/*` is refused,
-and `src/*.php` too when `src` holds only PHP files. Excluding `tests/Fixture` leaves
-`tests/FixtureTest.php` and `tests/Fixtures/` alone. Each path a
-suite's directories hold joins that suite's `exclude`, in the main configuration and every named
-one, and once only when the suite excludes it already; a path no suite's directories hold is left
-to the other tools. The coverage source does not change.
-
 The commands refuse, with every problem at once, settings that would weaken the shared
 configuration, and write nothing:
 
@@ -173,11 +146,49 @@ configuration, and write nothing:
 - A named configuration whose name is no lower-case name, without suites, or with a relaxation
   that gives no reason; `ordered`, `coverageMetadata` or `excludeGroups` in the main
   configuration, which accepts none of them.
-- Exclusions that are no list; an entry that is no object of `paths` and `reason`, lists no path or
-  gives no reason; a path that is absolute, climbs out with `..`, is the whole project, matches
-  nothing, or covers all of `bin`, `public`, `src` or `tests`. These are listed after the
-  problems of `extra.bluenostrum.phpunit`.
 - A field or setting it does not know, so nothing switches a shared strictness setting off.
+
+### Paths no tool checks
+
+A path that holds no code to check, such as fixtures, generated files or a test project, goes
+once under `extra.bluenostrum.exclude`, which every bluenostrum tool plugin reads, instead of once
+per tool:
+
+```json
+"extra": {
+    "bluenostrum": {
+        "exclude": [
+            {
+                "paths": ["tests/Fixture", "resources/generated/*.php"],
+                "reason": "Fixtures and generated code hold nothing to check."
+            }
+        ]
+    }
+}
+```
+
+Each exclusion holds `paths`, relative to the root, and the `reason` they hold no code to check.
+Only `*` is a wildcard, matching any characters within one path segment, never across `/`; a `?`
+or `[` stands for itself. A directory excludes what lies below it, never a sibling sharing its
+name: `tests/Fixture` leaves `tests/FixtureTest.php` and `tests/Fixtures/` alone.
+
+Each path a suite's directories hold joins that suite's `exclude`, in the main configuration and
+every named one, and once only when the suite excludes it already; a path no suite's directories
+hold is left to the other tools. The coverage source does not change.
+
+The commands refuse, after the problems of the other settings:
+
+- An `exclude` that is no list, an exclusion that is no object of `paths` and `reason`, one
+  without either or with a field it does not know, and a path or reason that is blank.
+- A path that is absolute or climbs out with `..`, is the whole project (`.`), or matches nothing.
+- A path that covers a layout directory, `bin`, `public`, `src` or `tests`, one problem each:
+  one that is the directory, or matches every file and directory directly inside it, dotfiles
+  included (`src/*`, or `src/*.php` when `src` holds PHP files only).
+
+## With plugin-captainhook
 
 `extra.bluenostrum.plugin` in this package's `composer.json` declares the `phpunit` command and
 the settings key to `bluenostrum/plugin-captainhook`, whose `verify` runs `composer phpunit`.
+The package declares `coverage` to `bluenostrum/plugin-captainhook`, so `composer ci` runs it in
+every repository that requires the package; `composer verify` does not, since coverage needs
+Xdebug and is slow.
