@@ -27,7 +27,7 @@
         "ext-dom": "*",
         "ext-libxml": "*",
         "composer-plugin-api": "^2.6",
-        "bluenostrum/plugin-composer": "^1.2.1",
+        "bluenostrum/plugin-composer": "^1.2.1 || ^2.0",
         "phpunit/phpunit": "^13.4.6"
     },
     "require-dev": {

@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Released publicly on Packagist under the MIT licence; it was proprietary.
 - Every dependency installs from Packagist: the bluenostrum.com Composer repository is gone, and CI needs no private access token.
+- Requires `bluenostrum/plugin-composer` `^1.2.1 || ^2.0`: 2.0.0 is the same code as 1.2.1, released under the MIT licence.
 
 ## [1.3.1] - 2026-12-11
 
