@@ -23,7 +23,7 @@
         "security": "https://github.com/bluenostrum/plugin-phpunit/security/policy"
     },
     "require": {
-        "php": "^8.6",
+        "php": "^8.6.1",
         "ext-dom": "*",
         "ext-libxml": "*",
         "composer-plugin-api": "^2.6",

@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Requires `bluenostrum/plugin-composer` `^2.0.0`, and the repository develops against the other bluenostrum plugins' public releases. `main` is aliased as `2.x-dev`, so the repository's own `bluenostrum/plugin-infection`, which requires plugin-phpunit `^2.0`, resolves.
 
+### Security
+
+- Requires PHP 8.6.1 (`^8.6.1`), up from `^8.6`, so the package no longer installs on PHP 8.6.0, whose security vulnerabilities 8.6.1 fixes.
+
 ## [2.0.0] - 2026-12-17
 
 ### Added
